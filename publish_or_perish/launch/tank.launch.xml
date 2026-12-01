@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  tank.launch.xml
+  戦車ゲーム. シミュレーター (tank_sim.py), rosbridge, 画面の HTTP サーバーを起動する.
+  起動したらブラウザで http://localhost:8765/tank.html を開く.
+  自分の戦車は画面のキー (W S で前後, A D で回る, マウスで砲塔, クリックで撃つ, Space で地雷) か,
+  /tank/cmd_vel (geometry_msgs/msg/Twist), /tank/turret (std_msgs/msg/Float64), /tank/fire・/tank/mine (std_srvs/srv/Trigger) で動く.
+    web_port       : 画面の HTTP のポート
+    rosbridge_port : rosbridge のポート (画面は web_port の /rosbridge から中継してつなぐ)
+-->
+<launch>
+  <arg name="web_port" default="8765"/>
+  <arg name="rosbridge_port" default="9090"/>
+
+  <node pkg="publish_or_perish" exec="tank_sim.py" name="tank_sim" output="screen"/>
+
+  <include file="$(find-pkg-share rosbridge_server)/launch/rosbridge_websocket_launch.xml">
+    <arg name="port" value="$(var rosbridge_port)"/>
+  </include>
+
+  <executable cmd="python3 $(find-pkg-share publish_or_perish)/scripts/web_server.py $(var web_port) $(find-pkg-share publish_or_perish)/web $(var rosbridge_port)"
+    output="log"/>
+</launch>

@@ -121,6 +121,34 @@ ros2 launch publish_or_perish match.launch.xml
 - 解答例 (講師用): `ros2 run publish_or_perish_answers match_semi` (半自動。台車はキー, 機構はボタン 1〜4) / `ros2 run publish_or_perish_answers match_auto` (自動。満開宣言まで)
 - フィールドは `tools/harurobo2027_field.py` が `publish_or_perish/models/harurobo2027/harurobo2027.xml` に書き出す。寸法は運営委員会のフィールド CAD から取った (取り方はスクリプトの先頭)。直したら書き出し直し, `python3 tools/mjcf_export.py publish_or_perish/models/harurobo2027/harurobo2027.xml publish_or_perish/web/public/scenes/harurobo2027` で画面用の形も作り直す
 
+## 戦車ゲーム (見本)
+
+上から見た盤の上で戦車を動かし、敵の戦車を全部倒すと次の面に進む。5 面、残機 3。当たり判定は 2D で自前に計算する (MuJoCo は使わない)。
+
+```bash
+ros2 launch publish_or_perish tank.launch.xml
+```
+
+ブラウザで http://localhost:8765/tank.html を開く。農場・大会モードと同じポートを使うので、同時に起動するときは `web_port:=8775 rosbridge_port:=9095` のように変える。
+
+- キー: W S で前後、A D で回る。マウスで砲塔を向け、クリックで撃つ。Space で地雷を置く。R でこの面をやり直す
+- 弾は壁で跳ね返り、跳ね返った自分の弾にも当たる。弾同士は当たると両方消える。地雷は 10 秒たつか相手の戦車が 0.45 m まで近づくと爆発し、半径 0.6 m の戦車・弾・干し草を壊す
+- 敵は 5 種類 (砲台・巡回・跳弾・地雷・速射)。種類ごとの速さと弾は `scripts/tank_sim.py` の `ENEMY`、面の配置は `STAGES`
+
+自分のノードから使うもの (座標は盤の左下の角が原点, x 右, y 奥 [m]。向きは x 軸から左回り [rad])
+
+| 名前 | 型 | 自分のノードから | 内容 |
+|---|---|---|---|
+| `/tank/cmd_vel` | `geometry_msgs/msg/Twist` | 送る | `linear.x` 前後の速さ (±0.9 m/s)、`angular.z` 回る速さ (±3.0 rad/s)。0.5 秒途切れると止まる |
+| `/tank/turret` | `std_msgs/msg/Float64` | 送る | 砲塔を向ける向き (盤の角度)。4 rad/s で近づく |
+| `/tank/fire` `/tank/mine` | `std_srvs/srv/Trigger` | 呼ぶ | 撃つ (出ている弾は 5 発まで)・地雷を置く (2 個まで) |
+| `/tank/pose` | `geometry_msgs/msg/Pose` | 受ける | 自分の戦車の位置と車体の向き |
+| `/tank/turret_now` | `std_msgs/msg/Float64` | 受ける | 今の砲塔の向き |
+| `/tank/enemies` `/tank/bullets` | `geometry_msgs/msg/PoseArray` | 受ける | 残っている敵の位置と向き・飛んでいる弾の位置と進む向き |
+| `/tank/status` | `std_msgs/msg/String` | 受ける | 面・残機・段階・残りの敵 (JSON) |
+
+キーの操作は画面から `/tank/ui` で届く。topic と service は ROS のグラフで送り手を調べ、画面の「この面で動かしたもの」にキー・CLI・自分のノードを分けて出す (大会モードと同じ)。課題と説明はまだない。
+
 ## ステージ
 
 | ステージ | 内容 | 講習 |

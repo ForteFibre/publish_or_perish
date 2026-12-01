@@ -676,5 +676,88 @@
       "from_mixed": "自分のノードと CLI から",
       "bells": "鐘 {{n}} 回"
     }
+  },
+  "tank": {
+    "title": "戦車ゲーム",
+    "loaded": "戦車ゲーム: {{stages}} 面を読み込んだ",
+    "ui_bad": "画面からの操作が分からない: {{text}}",
+    "by": "{{text}} [{{src}}]",
+    "src": {
+      "keyboard": "キー",
+      "cli": "CLI",
+      "player": "自分のノード"
+    },
+    "not_now": "今はできない (面を遊んでいる間だけ)",
+    "fire_full": "弾はもう {{max}} 発出ている",
+    "fire_cool": "次の弾を込めている",
+    "fire_blocked": "砲口が壁の中にある",
+    "fired": "撃った (あと {{left}} 発出せる)",
+    "mine_full": "地雷はもう {{max}} 個置いてある",
+    "mined": "地雷を置いた",
+    "stage": {
+      "1": "はじめの畑",
+      "2": "見回りの畑",
+      "3": "跳ね返して当てる",
+      "4": "干し草の迷路",
+      "5": "みんなの畑"
+    },
+    "kind": {
+      "player": {
+        "name": "自分",
+        "desc": "弾 5 発・地雷 2 個まで"
+      },
+      "turret": {
+        "name": "砲台",
+        "desc": "動かない。1 回跳ね返る弾"
+      },
+      "patrol": {
+        "name": "巡回",
+        "desc": "ゆっくり動く。1 回跳ね返る弾"
+      },
+      "ricochet": {
+        "name": "跳弾",
+        "desc": "2 回跳ね返る弾で, 壁を使って狙う"
+      },
+      "miner": {
+        "name": "地雷",
+        "desc": "速く動き, 5 秒ごとに地雷を置く"
+      },
+      "fast": {
+        "name": "速射",
+        "desc": "跳ね返らないが, 2 倍の速さの弾を 2 発まで"
+      }
+    },
+    "hud": {
+      "stage": "ステージ {{n}} / {{total}}",
+      "lives": "残機",
+      "enemies": "残りの敵 {{n}} 台",
+      "kills": "倒した敵 {{n}} 台",
+      "ammo": "弾 {{out}} / {{max}}  地雷 {{mines}} / {{mmax}}",
+      "keys": "操作",
+      "key_move": "前・後",
+      "key_turn": "左回り・右回り",
+      "key_aim": "砲塔を向ける",
+      "key_fire": "撃つ",
+      "key_mine": "地雷を置く",
+      "key_reset": "この面をやり直す",
+      "mouse": "マウス",
+      "click": "クリック",
+      "run": "この面で動かしたもの",
+      "run_drive": "走る",
+      "run_turret": "砲塔",
+      "run_fire": "撃つ",
+      "none": "まだ",
+      "enemies_title": "敵の種類",
+      "pick": "面を選ぶ",
+      "conn_wait": "シミュレーターにつないでいる",
+      "conn_ng": "シミュレーターにつながっていない"
+    },
+    "phase": {
+      "intro": "敵 {{n}} 台",
+      "cleared": "クリア",
+      "dead": "やられた。残機 {{lives}}",
+      "gameover": "ゲームオーバー。R で 1 面から",
+      "complete": "全 {{total}} 面クリア。倒した敵 {{kills}} 台。R で 1 面から"
+    }
   }
 }
