@@ -443,6 +443,14 @@
       "far": "サイコロが遠い (ハンドの中心から {{dist}} m. {{reach}} m 以内に寄せる)",
       "done": "サイコロを転がした ({{before}} → {{after}})"
     },
+    "grip": {
+      "bad": "/robot/hand/grip の値が {{n}} 個ある. {{want}} 個 (前の列の 左・中・右, 奥の列の 左・中・右) で送る",
+      "none_held": "挟んで持っている場所がない",
+      "state": "爪を閉じている場所: {{closed}}"
+    },
+    "held": "持ち上げた: {{names}} (持っているのは {{held}} 本)",
+    "thrown": "{{name}} が皿から飛んだ (腕の角度 {{angle}} rad)",
+    "dice_rolled": "サイコロの目が変わった ({{before}} → {{after}})",
     "signal": {
       "on": "合図を付けた",
       "off": "合図を消した"
@@ -473,6 +481,8 @@
       "early": "五分咲きの前に 12 番に置いた"
     },
     "notice": {
+      "over_limit": "サイコロの目は {{limit}} なのに {{held}} 本持っている (試合なら強制リトライ. ルール 5.4)",
+      "over_limit_stop": "サイコロの目は {{limit}} なのに {{held}} 本持った. 強制リトライ (Y か /match/retry で戻る. ルール 5.4)",
       "start": "試合開始",
       "setting": "セッティング {{sec}} 秒",
       "placed": "共通ゾーン {{zone}} に置いた",

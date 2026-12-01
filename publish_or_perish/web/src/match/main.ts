@@ -75,7 +75,23 @@ type MatchState = {
   t: number
   bodies: Record<string, [number, number, number, number, number, number, number]>
   /** action は最後の操作の結果 (キーと値. 訳の表の match.*), action_ok はそれがうまくいったか */
-  robot?: { extend: number; lift: number; carried: string[]; dice: number; signal: boolean; action: Msg | null; action_ok: boolean }
+  robot?: {
+    extend: number
+    lift: number
+    /** 爪の目標と今の閉じ具合 (0 開く〜1 閉じる. 6 か所: 前の列の 左・中・右, 奥の列の 左・中・右) */
+    grip: number[]
+    grip_now: number[]
+    /** 挟む場所ごとに, ボトルを持っているか (1 / 0) */
+    holding: number[]
+    /** 投げる腕の角度の目標と今の角度 [rad] */
+    thrower: number
+    thrower_now: number
+    carried: string[]
+    dice: number
+    signal: boolean
+    action: Msg | null
+    action_ok: boolean
+  }
   match?: MatchStatus
 }
 
@@ -91,7 +107,7 @@ function setAction(text: string, ok: boolean) {
   e.className = ok ? 'ok' : 'ng'
 }
 let pubUi: ((m: { data: string }) => void) | null = null
-/** キーの操作をシミュレーターへ送る ("drive 0.6 0 0", "act grab", "mode course" など) */
+/** キーの操作をシミュレーターへ送る ("drive 0.6 0 0", "grip all 1", "thrower 1.0", "mode course" など) */
 const ui = (text: string) => pubUi?.({ data: text })
 
 function connect(onState: (s: MatchState) => void) {
@@ -296,6 +312,9 @@ const KEYS: Record<string, Vec3> = {
   ArrowRight: [0, 0, -1],
 }
 type ArmKey = 'extend' | 'lift'
+// 投げる腕: T を押すと振り上げ, 離すと戻す. 角度はシミュレーターの KEY_THROW と同じ (約 2.2 m 後ろへ飛ぶ)
+const THROW_KEY = 'KeyT',
+  THROW_ANGLE = 1.0
 // アームとリフト: 押している間, 目標を 0.4 m/s・0.3 m/s で動かす
 const ARM_KEYS: Record<string, [ArmKey, number]> = {
   KeyI: ['extend', 0.4],
@@ -305,12 +324,11 @@ const ARM_KEYS: Record<string, [ArmKey, number]> = {
 }
 const ARM_MAX: Record<ArmKey, number> = { extend: 0.42, lift: 0.35 }
 const armTarget: Record<ArmKey, number> = { extend: 0, lift: 0 }
-// 1 回押すと 1 回送る操作
+// 1 回押すと 1 回送る操作. 爪は G で全部閉じる・H で全部開ける・P で持っている場所を 1 つ開ける (置く)
 const ONCE: Record<string, string> = {
-  KeyG: 'act grab',
-  KeyP: 'act place',
-  KeyT: 'act throw',
-  KeyX: 'act dice',
+  KeyG: 'grip all 1',
+  KeyH: 'grip all 0',
+  KeyP: 'grip next 0',
   KeyZ: 'act signal',
   KeyR: 'reset',
   Enter: 'start',
@@ -338,6 +356,7 @@ addEventListener('keydown', e => {
     e.preventDefault()
   }
   if (e.code === 'KeyF') follow = !follow
+  if (e.code === THROW_KEY && !e.repeat) ui(`thrower ${THROW_ANGLE}`)
   const once = ONCE[e.code]
   if (once && !e.repeat) {
     if (e.code === 'Enter' && mode !== 'match') return
@@ -347,6 +366,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => {
   fast = e.shiftKey
   held.delete(e.code)
+  if (e.code === THROW_KEY && !$('guide').classList.contains('open')) ui('thrower 0')
 })
 addEventListener('blur', () => held.clear())
 setInterval(() => {
@@ -565,8 +585,11 @@ function startFree(bodies: Record<string, THREE.Group>) {
     if (rs) {
       // キーを押していないあいだは, キーで動かす目標を今のアームとリフトに合わせる (自分のノードが動かしたあと用)
       for (const k of ['extend', 'lift'] as const) if (![...held].some(h => ARM_KEYS[h]?.[0] === k)) armTarget[k] = rs[k]
+      // 爪は 前の列 / 奥の列 の順に, 閉じていれば ●, 持っていれば ◆
+      const jaws = (rs.grip ?? []).map((g, i) => (rs.holding?.[i] ? '◆' : g > 0.5 ? '●' : '○'))
       $('arm').textContent =
-        `アーム ${rs.extend.toFixed(2)} m, リフト ${rs.lift.toFixed(2)} m, 持っている ${rs.carried.length} 本, サイコロの目 ${rs.dice}`
+        `アーム ${rs.extend.toFixed(2)} m, リフト ${rs.lift.toFixed(2)} m, 爪 ${jaws.slice(0, 3).join('')}/${jaws.slice(3).join('')}, ` +
+        `投げる腕 ${(rs.thrower_now ?? 0).toFixed(2)} rad, 持っている ${rs.carried.length} 本, サイコロの目 ${rs.dice}`
       if (beacon && beaconOff) beacon.material = rs.signal ? beaconOn : beaconOff
       const key = JSON.stringify(rs.action)
       if (rs.action && key !== actionKey) {

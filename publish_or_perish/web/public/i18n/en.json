@@ -57,6 +57,14 @@
       "far": "The dice is too far ({{dist}} m from the hand center). Move within {{reach}} m.",
       "done": "Rolled the dice ({{before}} -> {{after}})."
     },
+    "grip": {
+      "bad": "/robot/hand/grip has {{n}} values. Send {{want}} (front row left, center, right, then back row left, center, right).",
+      "none_held": "Nothing is held in the hand.",
+      "state": "Closed jaws: {{closed}}"
+    },
+    "held": "Picked up: {{names}} (holding {{held}})",
+    "thrown": "{{name}} left the cup (arm angle {{angle}} rad)",
+    "dice_rolled": "The die changed ({{before}} -> {{after}})",
     "signal": {
       "on": "Signal on.",
       "off": "Signal off."
@@ -87,6 +95,8 @@
       "early": "zone 12 was used before half bloom"
     },
     "notice": {
+      "over_limit": "Holding {{held}} bottles while the die shows {{limit}} (in a match this is a forced retry. Rule 5.4)",
+      "over_limit_stop": "Held {{held}} bottles while the die shows {{limit}}. Forced retry (press Y or call /match/retry to go back. Rule 5.4)",
       "start": "Match started",
       "setting": "Setting time: {{sec}} s",
       "placed": "Placed in common zone {{zone}}",

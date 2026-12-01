@@ -3,7 +3,10 @@
 
   ros2 run publish_or_perish match_sim.py --ros-args -p model:=<MJCF>
 
-ロボット (赤コート): 台車 + マストを上下するリフト + 前へ伸びるアーム + ボトルを横 3 x 奥 2 に並べてつかむハンド.
+ロボット (赤コート): 台車 + マストを上下するリフト + 前へ伸びるアーム + ボトルの胴を爪で挟むハンド (横 3 x 奥 2 の 6 か所)
+                   + 台車の上の投げる腕 (先の皿に除草剤ボトルを立てて載せ, 振り上げて後ろへ投げる).
+ボトル・サイコロは機構で物理的に動く (爪で挟んで摩擦で持つ, 爪の先で押して転がす, 腕で振って投げる).
+機構の形と寸法は tools/harurobo2027_field.py の先頭.
 
 モード (画面で選ぶ)
   free    自由走行. 時間も課題もない
@@ -16,22 +19,25 @@
   /robot/arm/lift       std_msgs/msg/Float64      受ける  リフトの高さの目標 [m] (0〜0.35). 0.3 m/s で近づく
   /robot/arm/extend_now std_msgs/msg/Float64      出す    今のアームの伸び [m]
   /robot/arm/lift_now   std_msgs/msg/Float64      出す    今のリフトの高さ [m]
+  /robot/hand/grip      std_msgs/msg/Float64MultiArray 受ける 6 か所の爪の目標 (0 開く 〜 1 閉じる). 並びは 前の列の 左・中・右, 奥の列の 左・中・右
+  /robot/hand/grip_now  std_msgs/msg/Float64MultiArray 出す   6 か所の爪の今の閉じ具合 (0〜1. 何かを挟むとそこで止まる)
+  /robot/hand/holding   std_msgs/msg/Int32MultiArray   出す   6 か所それぞれ, ボトルを挟んで持ち上げていれば 1
+  /robot/thrower/angle  std_msgs/msg/Float64      受ける  投げる腕の角度の目標 [rad] (0〜1.3). 0 で前へ寝ていて, 増やすと振り上がる.
+                                                          皿のボトルは腕が止まるときに後ろへ飛ぶ (0.8 rad で約 1.6 m, 1.0 rad で約 2.2 m)
+  /robot/thrower/angle_now std_msgs/msg/Float64   出す    投げる腕の今の角度 [rad]
   /robot/pose           geometry_msgs/msg/Pose    出す    台車の位置 [m] と向き (z 軸まわりのクォータニオン). 原点はフィールドの中心, x 右 (赤 → 青), y 奥
-  /robot/carrying       std_msgs/msg/Int32        出す    持っているボトルの本数
+  /robot/carrying       std_msgs/msg/Int32        出す    持っているボトルの本数 (ロボットに触れていて, 床と木枠に触れていない. 皿の上も数える)
   /robot/dice_top       std_msgs/msg/Int32        出す    自チームのサイコロの上の目 (サイコロゾーンの外なら 0)
   /operator/button      std_msgs/msg/Int32        出す    画面で数字キー (1〜4) を押したときにその数 (半自動で使う)
   /robot/status         std_msgs/msg/String       出す    上のまとめ (JSON)
   service (std_srvs/srv/Trigger. 結果は response の message に英語で返す. 文は訳の表 share/publish_or_perish/i18n/en.json)
-    /robot/grab    ハンドの前のボトル (自チームの桜ボトルと除草剤ボトル) をつかむ. 持てるのはサイコロの目の数まで (5.4)
-    /robot/place   ハンドの真ん中のボトルを, 今の高さで離す (下ろしてから離すと倒れにくい)
-    /robot/throw   持っている除草剤ボトルを 1 本, 前へ投げる
-    /robot/dice    ハンドの前のサイコロを前へ 1 面転がす
     /robot/signal  合図 (満開宣言) の灯りを付ける / 消す
     /match/start   試合を始める (セッティング中に呼ぶと飛ばす) / /match/retry リトライ / /match/reset 最初の位置に戻す
   /match/status         std_msgs/msg/String       出す    モード・残り時間・得点の内訳・練習の課題 (JSON)
 
 画面とのやりとり (自分のノードからは使わない)
-  /match/ui     std_msgs/msg/String  受ける  キーの操作 ("drive vx vy wz", "arm extend 0.3", "act grab", "button 1", "mode course" など)
+  /match/ui     std_msgs/msg/String  受ける  キーの操作 ("drive vx vy wz", "arm extend 0.3", "grip all 1", "grip 2 0", "grip next 0",
+                                             "thrower 1.0", "act signal", "button 1", "mode course" など)
                                              試し ("trial <課題の id>" / "trial off" / "skip"), お手本 ("demo auto" / "demo semi" / "demo stop")
   /match/state  std_msgs/msg/String  出す    動く物の位置と向き, 状態 (JSON). 文言はキーと値 (訳の表の match.*) で送り, 画面が訳す
 キーの操作は /match/ui で受けるので, 判定では「キー」と「CLI (ros2 topic pub など)」と「自分のノード」を分けられる.
@@ -41,6 +47,7 @@
   D 雑草ゾーンに完全に接地していない雑草ボトル 1 本 -15 点 / E 五分咲き 90 点 / F 満開 180 点
   桜ボトルは, 置いたときに 下の番号の共通ゾーンが全部埋まっている・自分の雑草ボトルが全部立っている・(12 番は) 五分咲き
   のときだけ数える. 満開の状態で合図をすると満開宣言. 相手のコートに入ると強制リトライ (試合では止まる).
+  サイコロの目の数より多くボトルを持つと反則 (5.4). 試合では強制リトライ (止まる).
 
 試し: 練習の課題を選ぶと, その課題から始める. 進み具合は保存しない (遊んだ記録は変わらない). 試しの間は課題を済みにできる.
 お手本: 解答例 (publish_or_perish_answers の match_auto / match_semi) をノード名 demo_ で動かす. お手本を動かした回は,
@@ -62,7 +69,7 @@ from ament_index_python.packages import PackageNotFoundError, get_package_prefix
 from geometry_msgs.msg import Point, Pose, Quaternion, Twist
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from std_msgs.msg import Float64, Int32, String
+from std_msgs.msg import Float64, Float64MultiArray, Int32, Int32MultiArray, String
 from std_srvs.srv import Trigger
 
 
@@ -127,15 +134,14 @@ TOOL_PREFIXES = ('match_sim', 'rosbridge', 'rosapi', 'rviz', 'rqt', 'rosbag2', '
 DEMOS = {'auto': 'match_auto', 'semi': 'match_semi'}
 DEMO_LOG = os.path.expanduser('~/.publish_or_perish/demo.log')
 
-HOLD_DROP = 0.195        # ハンドの原点 (ボトルの首) からボトルの底まで [m]
-# ハンドの中で並べる位置 (ハンドの中心から 前, 左) [m]. 横 3 x 奥 2. 6 本で 0.22 x 0.15 m (共通ゾーン 1 つに収まる)
-SLOTS = [(0.0, 0.0), (0.0, 0.075), (0.0, -0.075), (-0.075, 0.0), (-0.075, 0.075), (-0.075, -0.075)]
-GRAB_DX = (-0.05, 0.07)  # つかめる範囲: ハンドの中心から前後 [m]
-GRAB_DY = 0.11           # 左右 [m] (指 4 本の間の 3 か所)
-GRAB_LIFT = 0.03         # リフトがこれより低いときだけつかめる [m]
-TIMBER_H = 0.089
-DICE_REACH = 0.2         # サイコロに届く距離 (ハンドの中心から水平に) [m]
-THROW_V = (3.5, 2.5)     # 投げる速さ (前, 上) [m/s]
+SLOTS = 6                # ハンドの爪の数 (挟む場所). 番号 1〜6 = 前の列の 左・中・右, 奥の列の 左・中・右
+JAW_TRAVEL = 0.008       # 爪が閉じる向きに動ける距離 [m] (モデルの robot_jaw*l の range と同じ)
+THROWER_MAX = 1.3        # 投げる腕の角度の上限 [rad] (モデルの robot_thrower の range と同じ)
+KEY_THROW = 1.0          # キー (T) で投げるときの角度 [rad]. 約 2.2 m 後ろへ飛ぶ
+# キー (P) で 1 か所開けるときの順 (真ん中から)
+OPEN_ORDER = [2, 1, 3, 5, 4, 6]
+HOLD_SEC = 0.3           # 床から離れてロボットに触れている状態がこの秒数続いたら, 持っているとみなす
+                         # (開いた爪にこすれて一瞬浮いたボトルを数えないため)
 # サイコロの面の向き (サイコロの座標) と目. 生成スクリプト (tools/harurobo2027_field.py) の FACES と同じ
 DICE_FACES = {1: (0, 0, 1), 6: (0, 0, -1), 2: (1, 0, 0), 5: (-1, 0, 0), 3: (0, 1, 0), 4: (0, -1, 0)}
 
@@ -154,20 +160,25 @@ class MatchSim(Node):
         self.d = mujoco.MjData(m)
         jadr = lambda n: m.jnt_qposadr[m.joint(n).id]
         self.yaw_adr, self.ext_adr, self.lift_adr = jadr('robot_yaw'), jadr('robot_extend'), jadr('robot_lift')
-        self.act = {n: m.actuator(n).id for n in ('robot_vx', 'robot_vy', 'robot_wz', 'robot_lift', 'robot_extend')}
+        self.act = {n: m.actuator(n).id for n in ('robot_vx', 'robot_vy', 'robot_wz', 'robot_lift', 'robot_extend', 'robot_thrower')}
+        self.jaw_act = [m.actuator(f'robot_jaw{i}').id for i in range(1, SLOTS + 1)]
+        self.jaw_adr = [jadr(f'robot_jaw{i}l') for i in range(1, SLOTS + 1)]
+        self.thr_adr = jadr('robot_thrower')
         self.robot_id = m.body('robot').id
         self.hand_site = m.site('hand_center').id
+        # 当たり判定: ロボットの geom (爪は挟む場所ごと), フィールドの geom (床・木枠)
+        self.robot_geoms = {g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name.startswith('robot')}
+        self.jaw_slot = {g: int(m.geom(g).name[9]) for g in self.robot_geoms if (m.geom(g).name or '').startswith('robot_jaw')}
+        self.field_geoms = {g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'field'}
+        self.cup_body = m.body('robot_thrower').id
         # 画面に送る物: ロボットの body と, freejoint を持つオブジェクト
         robot_bodies = {b for b in range(m.nbody) if m.body(b).name.startswith('robot')}
         self.free = {m.body(b).name: b for b in range(m.nbody)
                      if m.body_jntnum[b] > 0 and m.jnt_type[m.body_jntadr[b]] == mujoco.mjtJoint.mjJNT_FREE}
         self.moving = sorted(robot_bodies | set(self.free.values()))
-        self.grabbable = [n for n in self.free if n.startswith(f'{self.side}_sakura') or n.startswith(f'{self.side}_herbicide')]
-        # 木枠の箱 (持っているボトルが当たるかを見る). (中心 xy, 半分の大きさ xy)
-        self.timbers = [(m.geom_pos[g][:2].copy(), m.geom_size[g][:2].copy()) for g in range(m.ngeom)
-                        if (m.geom(g).name or '').startswith('timber')]
-        self.contype = m.geom_contype.copy()
-        self.conaff = m.geom_conaffinity.copy()
+        # ボトル (持っているかを数える物): 自チームの桜・除草剤ボトル
+        self.bottles = [n for n in self.free if n.startswith(f'{self.side}_sakura') or n.startswith(f'{self.side}_herbicide')]
+        self.bottle_of = {self.free[n]: n for n in self.bottles}
         zone = m.site(f'{self.side}_dice')
         self.dice_zone = (m.site_pos[zone.id][:2].copy(), m.site_size[zone.id][:2].copy())
         # ゾーンの長方形 (中心 xy, 半分の大きさ xy)
@@ -190,6 +201,11 @@ class MatchSim(Node):
         self.create_subscription(Twist, '/robot/cmd_vel', self.on_cmd, 10)
         self.create_subscription(Float64, '/robot/arm/extend', lambda m: self.on_arm('extend', m.data), 10)
         self.create_subscription(Float64, '/robot/arm/lift', lambda m: self.on_arm('lift', m.data), 10)
+        self.create_subscription(Float64MultiArray, '/robot/hand/grip', lambda m: self.on_grip(list(m.data)), 10)
+        self.create_subscription(Float64, '/robot/thrower/angle', lambda m: self.on_thrower(m.data), 10)
+        self.grip_now_pub = self.create_publisher(Float64MultiArray, '/robot/hand/grip_now', 10)
+        self.holding_pub = self.create_publisher(Int32MultiArray, '/robot/hand/holding', 10)
+        self.thrower_now_pub = self.create_publisher(Float64, '/robot/thrower/angle_now', 10)
         self.create_subscription(String, '/match/ui', self.on_ui, 10)
         self.button_pub = self.create_publisher(Int32, '/operator/button', 10)
         self.now_pub = {k: self.create_publisher(Float64, f'/robot/arm/{k}_now', 10) for k in ('extend', 'lift')}
@@ -200,7 +216,7 @@ class MatchSim(Node):
         self.status_pub = self.create_publisher(String, '/robot/status', 10)
         self.state_pub = self.create_publisher(String, '/match/state', 10)
         self.match_pub = self.create_publisher(String, '/match/status', 10)
-        self.actions = {'grab': self.grab, 'place': self.place, 'throw': self.throw, 'dice': self.roll_dice, 'signal': self.toggle_signal}
+        self.actions = {'signal': self.toggle_signal}
         for name, fn in [(f'/robot/{k}', f) for k, f in self.actions.items()] + [
                 ('/match/reset', self.on_reset), ('/match/start', self.start), ('/match/retry', self.retry)]:
             self.create_service(Trigger, name, self.service(name, fn))
@@ -212,12 +228,18 @@ class MatchSim(Node):
     def reset(self):
         mujoco.mj_resetData(self.m, self.d)
         self.d.qpos[self.yaw_adr] = START_YAW
-        self.m.geom_contype[:] = self.contype
-        self.m.geom_conaffinity[:] = self.conaff
         mujoco.mj_forward(self.m, self.d)
         self.target = {'extend': 0.0, 'lift': 0.0}
         self.ctrl = {'extend': 0.0, 'lift': 0.0}
-        self.carried = []       # 持っているボトルの名前 (並び = SLOTS の順)
+        self.grip = [0.0] * SLOTS   # 爪の目標 (0 開く〜1 閉じる)
+        self.thrower = 0.0          # 投げる腕の角度の目標 [rad]
+        self.carried = []           # 持っているボトルの名前 (接触から出す. publish のたびに数え直す)
+        self.holding = [0] * SLOTS  # 挟む場所ごとに, ボトルを持っているか
+        self.in_cup = None          # 皿の上の除草剤ボトル
+        self.last_src = {}          # 機構の操作ごとの最後の送り手 (grip / thrower / extend / lift)
+        self.over_limit = False     # サイコロの目より多く持っている (5.4)
+        self.touching_robot = set() # ロボットに触れているボトル (置いたかの判定で, 触れている間は数えない)
+        self.up_since = {}          # ボトル -> 床から離れてロボットに触れ始めた時刻
         self.signal = False
         self.last_action = None   # 最後の操作の結果 (msg の形). 画面が訳す
         self.last_ok = True       # その操作がうまくいったか
@@ -225,6 +247,7 @@ class MatchSim(Node):
         # 判定
         self.got = {'A': False, 'B': False, 'E': False, 'F': False}
         self.dice0 = self.dice_top()
+        self.dice_prev = self.dice0   # 目が変わったかを見る
         self.placed = {}          # 桜ボトルの名前 -> (共通ゾーンの番号, 数えるか)
         self.stopped = None       # 強制リトライで止めている理由 (msg の形)
         self.message = None       # 画面に大きく出す知らせ (msg の形)
@@ -246,13 +269,6 @@ class MatchSim(Node):
         y = self.d.qpos[self.yaw_adr]
         return math.atan2(math.sin(y), math.cos(y))
 
-    def to_robot(self, p):
-        """ワールドの点 p (xy) を, ハンドの中心から見た機体の向きの座標 (前, 左) にする."""
-        h = self.d.site_xpos[self.hand_site]
-        y = self.robot_yaw()
-        dx, dy = p[0] - h[0], p[1] - h[1]
-        return math.cos(y) * dx + math.sin(y) * dy, -math.sin(y) * dx + math.cos(y) * dy
-
     def dice_top(self):
         """自チームのサイコロの上の目. サイコロゾーンに完全に接地していなければ 0 (2 本目以降を持てない)."""
         b = self.free[f'{self.side}_dice']
@@ -269,19 +285,62 @@ class MatchSim(Node):
         j = self.m.body_jntadr[self.free[name]]
         return self.m.jnt_qposadr[j], self.m.jnt_dofadr[j]
 
-    def set_collide(self, name, on):
-        b = self.free[name]
-        for g in range(self.m.body_geomadr[b], self.m.body_geomadr[b] + self.m.body_geomnum[b]):
-            self.m.geom_contype[g] = self.contype[g] if on else 0
-            self.m.geom_conaffinity[g] = self.conaff[g] if on else 0
+    def contacts(self):
+        """持っているボトルを接触から数える. ロボットに触れていて, 床と木枠に触れていない状態が HOLD_SEC 続いたボトルを持っているとみなす.
+        返すのは (持っているボトルの名前, 挟む場所ごとの持っているか, 皿の上のボトル, ロボットに触れているボトル)."""
+        touch_robot, touch_field, slot_of, on_cup = set(), set(), {}, set()
+        bodyid = self.m.geom_bodyid
+        for c in self.d.contact[:self.d.ncon]:
+            for g, o in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
+                name = self.bottle_of.get(bodyid[g])
+                if name is None:
+                    continue
+                if o in self.robot_geoms:
+                    touch_robot.add(name)
+                    if o in self.jaw_slot:
+                        slot_of[name] = self.jaw_slot[o]
+                    if bodyid[o] == self.cup_body:
+                        on_cup.add(name)
+                elif o in self.field_geoms:
+                    touch_field.add(name)
+        up = touch_robot - touch_field
+        self.up_since = {n: self.up_since.get(n, self.d.time) for n in up}
+        carried = sorted(n for n in up if self.d.time - self.up_since[n] >= HOLD_SEC)
+        holding = [0] * SLOTS
+        for name in carried:
+            if name in slot_of:
+                holding[slot_of[name] - 1] = 1
+        cup = next((n for n in carried if n in on_cup and n not in slot_of), None)
+        return carried, holding, cup, touch_robot
 
-    def hold_pose(self, slot):
-        """ハンドの slot 番目に持ったボトルの位置 (底の中心) と向き."""
-        h = self.d.site_xpos[self.hand_site]
-        y = self.robot_yaw()
-        fwd, lat = SLOTS[slot]
-        c, s = math.cos(y), math.sin(y)
-        return np.array([h[0] + c * fwd - s * lat, h[1] + s * fwd + c * lat, h[2] - HOLD_DROP]), yaw_quat(y)
+    def update_contacts(self):
+        """持っているボトルを数え直し, 持ち上げた・投げた・サイコロの目が変わった・持ちすぎ (5.4) を見る."""
+        before, cup_before = set(self.carried), self.in_cup
+        self.carried, self.holding, self.in_cup, self.touching_robot = self.contacts()
+        new = [n for n in self.carried if n not in before and n != self.in_cup]
+        if new:
+            self.events.append((self.d.time, 'grab', self.last_src.get('grip', ''), True))
+            self.last_action, self.last_ok = msg('match.held', names=', '.join(new), held=len(self.carried)), True
+        # 皿の上のボトルが, 腕を振ったあとに何にも触れずに離れた
+        if cup_before and cup_before not in self.touching_robot and self.thrower > 0.3:
+            self.events.append((self.d.time, 'throw', self.last_src.get('thrower', ''), True))
+            self.last_action, self.last_ok = msg('match.thrown', name=cup_before, angle=f'{self.thrower:.2f}'), True
+        top = self.dice_top()
+        if top and self.dice_prev and top != self.dice_prev:
+            src = max(('extend', 'lift'), key=lambda k: next((t for t, kk, _, _ in reversed(self.events) if kk == k), -1))
+            self.events.append((self.d.time, 'dice', self.last_src.get(src, ''), True))
+            self.last_action, self.last_ok = msg('match.dice_rolled', before=self.dice_prev, after=top), True
+        if top or self.dice_prev == 0:
+            self.dice_prev = top
+        # サイコロの目より多く持つと反則 (5.4). 目が 0 (サイコロゾーンの外) なら 1 本も持てない
+        over = len(self.carried) > top
+        if over and not self.over_limit:
+            if self.mode == 'match' and self.phase == 'match':
+                self.stopped = msg('match.notice.over_limit_stop', held=len(self.carried), limit=top)
+                self.message = self.stopped
+            elif not (self.mode == 'match' and self.phase in ('setting', 'finished')):
+                self.message = msg('match.notice.over_limit', held=len(self.carried), limit=top)
+        self.over_limit = over
 
     # ------------------------------------------------------------ 誰が動かしたか
     def classify(self, names):
@@ -331,8 +390,53 @@ class MatchSim(Node):
         before = self.target[key]
         self.set_target(key, value)
         if abs(self.target[key] - before) > 1e-4:
-            self.used('mech', src)
-            self.events.append((self.d.time, key, src, self.target[key]))
+            self.mech_used(key, src, self.target[key])
+
+    def mech_used(self, key, src, value):
+        """機構の操作を覚える (練習の判定に使う)."""
+        self.used('mech', src)
+        self.last_src[key] = src
+        self.events.append((self.d.time, key, src, value))
+
+    def on_grip(self, values, src=None):
+        """爪の目標. values は 6 つ (0 開く〜1 閉じる). 数が違うと無視する."""
+        src = src or self.topic_source('/robot/hand/grip')
+        if self.frozen():
+            return
+        if len(values) != SLOTS:
+            self.get_logger().warning(render_en(msg('match.grip.bad', n=len(values), want=SLOTS)))
+            return
+        new = [max(0.0, min(1.0, float(v))) for v in values]
+        if any(abs(a - b) > 1e-3 for a, b in zip(new, self.grip)):
+            closing = any(b > a + 1e-3 for a, b in zip(self.grip, new))
+            self.grip = new
+            self.mech_used('grip', src, 'close' if closing else 'open')
+
+    def on_thrower(self, value, src=None):
+        src = src or self.topic_source('/robot/thrower/angle')
+        if self.frozen():
+            return
+        new = max(0.0, min(THROWER_MAX, float(value)))
+        if abs(new - self.thrower) > 1e-3:
+            self.thrower = new
+            self.mech_used('thrower', src, new)
+
+    def ui_grip(self, w):
+        """キーの爪の操作: grip all <v> / grip <番号> <v> / grip next 0 (持っている場所を 1 つ開ける)."""
+        values = list(self.grip)
+        if w[1] == 'all':
+            values = [float(w[2])] * SLOTS
+        elif w[1] == 'next':
+            slot = next((i for i in OPEN_ORDER if self.holding[i - 1] and self.grip[i - 1] > 0.5), None)
+            if slot is None:
+                self.last_action, self.last_ok = msg('match.grip.none_held'), False
+                return
+            values[slot - 1] = float(w[2])
+        else:
+            values[int(w[1]) - 1] = float(w[2])
+        self.on_grip(values, 'keyboard')
+        closed = [str(i + 1) for i, v in enumerate(self.grip) if v > 0.5]
+        self.last_action, self.last_ok = msg('match.grip.state', closed=' '.join(closed) or '-'), True
 
     def on_ui(self, ui):
         """画面のキーの操作."""
@@ -352,6 +456,10 @@ class MatchSim(Node):
                 self.used('drive', 'keyboard')
         elif w[0] == 'arm' and len(w) == 3:
             self.on_arm(w[1], float(w[2]), 'keyboard')
+        elif w[0] == 'grip' and len(w) == 3:
+            self.ui_grip(w)
+        elif w[0] == 'thrower' and len(w) == 2:
+            self.on_thrower(float(w[1]), 'keyboard')
         elif w[0] == 'act' and len(w) == 2 and w[1] in self.actions:
             self.do_action(f'/robot/{w[1]}', self.actions[w[1]], 'keyboard')
         elif w[0] == 'button' and len(w) == 2:
@@ -400,29 +508,11 @@ class MatchSim(Node):
                 diff = self.target[key] - self.ctrl[key]
                 self.ctrl[key] += max(-speed * dt, min(speed * dt, diff))
                 self.d.ctrl[self.act[f'robot_{key}']] = self.ctrl[key]
+            # 爪と投げる腕は目標をそのまま渡す (爪は挟む力の上限まで押す. 腕はトルクの上限で振る)
+            for i in range(SLOTS):
+                self.d.ctrl[self.jaw_act[i]] = self.grip[i] * JAW_TRAVEL
+            self.d.ctrl[self.act['robot_thrower']] = self.thrower
             mujoco.mj_step(self.m, self.d)
-            self.carry()
-
-    def carry(self):
-        """持っているボトルをハンドに合わせて動かす. 底が木枠より低いまま木枠に重なったら, その場に落とす."""
-        for name in list(self.carried):
-            pos, quat = self.hold_pose(self.carried.index(name))
-            if pos[2] < TIMBER_H and any(abs(pos[0] - c[0]) < h[0] + 0.034 and abs(pos[1] - c[1]) < h[1] + 0.034 for c, h in self.timbers):
-                self.release(name)
-                self.last_action = msg('match.dropped', name=name, height=TIMBER_H)
-                self.last_ok = False
-                continue
-            qa, va = self.free_adr(name)
-            self.d.qpos[qa:qa + 3] = pos
-            self.d.qpos[qa + 3:qa + 7] = quat
-            self.d.qvel[va:va + 6] = 0
-
-    def release(self, name, vel=None):
-        self.carried.remove(name)
-        self.set_collide(name, True)
-        if vel is not None:
-            _, va = self.free_adr(name)
-            self.d.qvel[va:va + 3] = vel
 
     # ------------------------------------------------------------ service
     def service(self, name, fn):
@@ -492,18 +582,21 @@ class MatchSim(Node):
     def retry(self):
         if self.mode == 'match' and self.phase not in ('match', 'ready'):
             return False, msg('match.retry.not_now')
-        # ロボットをスタートゾーンへ (4.2). 持っていたボトルは最初の位置へ (4.6)
-        for name in list(self.carried):
-            self.release(name)
+        # ロボットをスタートゾーンへ (4.2). 持っていたボトル (皿の上も) は最初の位置へ (4.6)
+        for name in self.contacts()[3]:
             qa, va = self.free_adr(name)
             self.d.qpos[qa:qa + 7] = self.m.qpos0[qa:qa + 7]
             self.d.qvel[va:va + 6] = 0
-        for j in ('robot_x', 'robot_y', 'robot_yaw', 'robot_lift', 'robot_extend'):
-            jid = self.m.joint(j).id
-            self.d.qpos[self.m.jnt_qposadr[jid]] = START_YAW if j == 'robot_yaw' else 0.0
-            self.d.qvel[self.m.jnt_dofadr[jid]] = 0.0
+        for jid in range(self.m.njnt):
+            name = self.m.joint(jid).name
+            if name.startswith('robot'):
+                self.d.qpos[self.m.jnt_qposadr[jid]] = START_YAW if name == 'robot_yaw' else 0.0
+                self.d.qvel[self.m.jnt_dofadr[jid]] = 0.0
         self.target = {'extend': 0.0, 'lift': 0.0}
         self.ctrl = {'extend': 0.0, 'lift': 0.0}
+        self.grip = [0.0] * SLOTS
+        self.thrower = 0.0
+        self.over_limit = False
         self.signal = False
         self.stopped = None
         mujoco.mj_forward(self.m, self.d)
@@ -547,7 +640,7 @@ class MatchSim(Node):
 
     def grounded_in(self, name, zone, radius):
         """ボトルが zone の中に完全に接地しているか (立っていて, 底の円が全部 zone の中で, 持たれていない)."""
-        if name in self.carried:
+        if name in self.touching_robot:
             return False
         b = self.free[name]
         p = self.d.xpos[b]
@@ -561,7 +654,7 @@ class MatchSim(Node):
         ux, uy = np.array([math.cos(y), math.sin(y)]), np.array([-math.sin(y), math.cos(y)])
         pts = [c[:2] + ux * a + uy * b for a in (-0.225, 0, 0.225) for b in (-0.225, 0, 0.225)]
         h = self.d.site_xpos[self.hand_site][:2]
-        pts += [h + ux * a + uy * b for a in (-0.11, 0.04) for b in (-0.13, 0.13)]
+        pts += [h + ux * a + uy * b for a in (-0.065, 0.065) for b in (-0.135, 0.135)]
         pts.append((c[:2] + ux * 0.225 + h) / 2)
         return pts
 
@@ -600,6 +693,7 @@ class MatchSim(Node):
             elif zone == 12 and len(valid_zones) < 5:
                 reason = msg('match.reason.early')
             self.placed[name] = (zone, reason is None)
+            self.events.append((self.d.time, 'place', self.last_src.get('grip', ''), True))
             self.message = msg('match.notice.placed_skip', zone=zone, reason=reason) if reason else msg('match.notice.placed', zone=zone)
         zones = {z for z, ok in self.placed.values() if ok}
         if len(zones) >= 5:
@@ -779,87 +873,9 @@ class MatchSim(Node):
         detail['D']['count'] = down
         return sum(items.values()), detail
 
-    def grab(self):
-        lift = self.d.qpos[self.lift_adr]
-        if lift > GRAB_LIFT:
-            return False, msg('match.grab.lift_high', lift=f'{lift:.2f}', max=GRAB_LIFT)
-        limit = self.dice_top()
-        cands = []
-        for name in self.grabbable:
-            if name in self.carried:
-                continue
-            b = self.free[name]
-            up = self.d.xmat[b].reshape(3, 3)[2, 2]
-            fx, ly = self.to_robot(self.d.xpos[b])
-            if GRAB_DX[0] <= fx <= GRAB_DX[1] and abs(ly) <= GRAB_DY and up > 0.9 and self.d.xpos[b][2] < 0.02:
-                cands.append((abs(ly), name))
-        if not cands:
-            return False, msg('match.grab.none', front=GRAB_DX[0], back=GRAB_DX[1], side=GRAB_DY)
-        got = []
-        for _, name in sorted(cands):
-            if len(self.carried) >= limit:
-                break
-            self.carried.append(name)
-            self.set_collide(name, False)
-            got.append(name)
-        if not got:
-            return False, msg('match.grab.full', limit=limit, held=len(self.carried))
-        rest = len(cands) - len(got)
-        if rest:
-            return True, msg('match.grab.done_rest', n=len(got), names=', '.join(got), held=len(self.carried), limit=limit, rest=rest)
-        return True, msg('match.grab.done', n=len(got), names=', '.join(got), held=len(self.carried))
-
-    def place(self):
-        if not self.carried:
-            return False, msg('match.place.none')
-        name = self.carried[0]
-        pos, _ = self.hold_pose(0)
-        self.release(name)   # 残りは次の step で SLOTS の順に詰める
-        where = self.zone_of(pos)
-        return True, msg('match.place.done', name=name, z=f'{pos[2]:.3f}', zone=where)
-
-    def throw(self):
-        herb = [n for n in self.carried if 'herbicide' in n]
-        if not herb:
-            return False, msg('match.throw.none')
-        y = self.robot_yaw()
-        vel = np.array([math.cos(y) * THROW_V[0], math.sin(y) * THROW_V[0], THROW_V[1]])
-        self.release(herb[0], vel)
-        return True, msg('match.throw.done', name=herb[0], fwd=THROW_V[0], up=THROW_V[1])
-
-    def roll_dice(self):
-        b = self.free[f'{self.side}_dice']
-        h = self.d.site_xpos[self.hand_site]
-        p = self.d.xpos[b]
-        if math.hypot(p[0] - h[0], p[1] - h[1]) > DICE_REACH:
-            return False, msg('match.dice.far', dist=f'{math.hypot(p[0] - h[0], p[1] - h[1]):.2f}', reach=DICE_REACH)
-        before = self.dice_top()
-        # 機体の左右の軸まわりに 90 度回す (前へ 1 面転がす)
-        y = self.robot_yaw()
-        axis = np.array([-math.sin(y), math.cos(y), 0.0])
-        rot = np.zeros(4)
-        mujoco.mju_axisAngle2Quat(rot, axis, math.pi / 2)
-        qa, va = self.free_adr(f'{self.side}_dice')
-        q = np.zeros(4)
-        mujoco.mju_mulQuat(q, rot, self.d.qpos[qa + 3:qa + 7].copy())
-        self.d.qpos[qa + 3:qa + 7] = q
-        self.d.qpos[qa + 2] = 0.0755
-        self.d.qvel[va:va + 6] = 0
-        mujoco.mj_forward(self.m, self.d)
-        return True, msg('match.dice.done', before=before, after=self.dice_top())
-
     def toggle_signal(self):
         self.signal = not self.signal
         return True, msg('match.signal.on' if self.signal else 'match.signal.off')
-
-    def zone_of(self, p):
-        for i in range(self.m.nsite):
-            name = self.m.site(i).name
-            if name.startswith('common_') or name.startswith(self.side):
-                c, h = self.m.site_pos[i][:2], self.m.site_size[i][:2]
-                if abs(p[0] - c[0]) <= h[0] and abs(p[1] - c[1]) <= h[1] and not name.endswith(('area1', 'area2')):
-                    return name
-        return msg('match.place.outside')
 
     # ------------------------------------------------------------ 出力
     def publish(self):
@@ -870,7 +886,12 @@ class MatchSim(Node):
         rp = self.d.xpos[self.robot_id]
         w, _, _, z = yaw_quat(self.robot_yaw())
         self.pose_pub.publish(Pose(position=Point(x=float(rp[0]), y=float(rp[1])), orientation=Quaternion(z=float(z), w=float(w))))
+        self.update_contacts()
+        grip_now = [round(float(self.d.qpos[a]) / JAW_TRAVEL, 3) for a in self.jaw_adr]
+        thr_now = float(self.d.qpos[self.thr_adr])
         status = {'extend': round(float(self.d.qpos[self.ext_adr]), 3), 'lift': round(float(self.d.qpos[self.lift_adr]), 3),
+                  'grip': [round(v, 2) for v in self.grip], 'grip_now': grip_now, 'holding': self.holding,
+                  'thrower': round(self.thrower, 3), 'thrower_now': round(thr_now, 3), 'in_cup': self.in_cup,
                   'carried': self.carried, 'dice': self.dice_top(), 'signal': self.signal,
                   # last_action は英語の文 (ros2 topic echo で読む人向け). 画面は action (キーと値) を訳す
                   'last_action': render_en(self.last_action) if self.last_action else '', 'action': self.last_action,
@@ -879,6 +900,9 @@ class MatchSim(Node):
         self.now_pub['extend'].publish(Float64(data=float(self.d.qpos[self.ext_adr])))
         self.now_pub['lift'].publish(Float64(data=float(self.d.qpos[self.lift_adr])))
         self.carrying_pub.publish(Int32(data=len(self.carried)))
+        self.grip_now_pub.publish(Float64MultiArray(data=[float(v) for v in grip_now]))
+        self.holding_pub.publish(Int32MultiArray(data=self.holding))
+        self.thrower_now_pub.publish(Float64(data=thr_now))
         self.dice_pub.publish(Int32(data=int(status['dice'])))
         self.referee()
         total, items = self.score()
