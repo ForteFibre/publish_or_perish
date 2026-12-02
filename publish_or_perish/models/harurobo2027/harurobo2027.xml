@@ -185,7 +185,7 @@
       <site name="common_12" class="zone" pos="0 3.231 0.001" size="0.15 0.231 0.001"/>
     </body>
 
-    <body name="red_sakura_1" pos="-3.407 1.689 0.0005">
+    <body name="red_sakura_1" pos="-3.322 1.377 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -193,7 +193,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_2" pos="-3.322 1.689 0.0005">
+    <body name="red_sakura_2" pos="-3.237 1.377 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -201,7 +201,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_3" pos="-3.237 1.689 0.0005">
+    <body name="red_sakura_3" pos="-3.322 1.462 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -209,7 +209,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_4" pos="-3.152 1.689 0.0005">
+    <body name="red_sakura_4" pos="-3.322 1.547 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -217,7 +217,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_5" pos="-3.067 1.689 0.0005">
+    <body name="red_sakura_5" pos="-3.237 1.547 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -225,7 +225,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_6" pos="-3.407 1.774 0.0005">
+    <body name="red_sakura_6" pos="-3.322 1.689 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -233,7 +233,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_7" pos="-3.322 1.774 0.0005">
+    <body name="red_sakura_7" pos="-3.237 1.689 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -241,7 +241,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_8" pos="-3.237 1.774 0.0005">
+    <body name="red_sakura_8" pos="-3.322 1.774 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -249,7 +249,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_9" pos="-3.152 1.774 0.0005">
+    <body name="red_sakura_9" pos="-3.322 1.859 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -257,7 +257,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_10" pos="-3.067 1.774 0.0005">
+    <body name="red_sakura_10" pos="-3.237 1.859 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -265,7 +265,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_11" pos="-3.407 1.859 0.0005">
+    <body name="red_sakura_11" pos="-3.322 2.001 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -273,7 +273,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_12" pos="-3.322 1.859 0.0005">
+    <body name="red_sakura_12" pos="-3.237 2.001 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -281,7 +281,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_13" pos="-3.237 1.859 0.0005">
+    <body name="red_sakura_13" pos="-3.322 2.086 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -289,7 +289,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_14" pos="-3.152 1.859 0.0005">
+    <body name="red_sakura_14" pos="-3.322 2.171 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -297,7 +297,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_red"/>
     </body>
-    <body name="red_sakura_15" pos="-3.067 1.859 0.0005">
+    <body name="red_sakura_15" pos="-3.237 2.171 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -395,7 +395,7 @@
       <geom class="pip" type="cylinder" size="0.011 0.0006" pos="0.0375 -0.075 -0.0375" quat="0.7071 0.7071 0 0" material="dice_pip"/>
       <geom class="pip" type="cylinder" size="0.011 0.0006" pos="0.0375 -0.075 0.0375" quat="0.7071 0.7071 0 0" material="dice_pip"/>
     </body>
-    <body name="blue_sakura_1" pos="3.407 1.689 0.0005">
+    <body name="blue_sakura_1" pos="3.322 1.377 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -403,7 +403,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_2" pos="3.322 1.689 0.0005">
+    <body name="blue_sakura_2" pos="3.237 1.377 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -411,7 +411,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_3" pos="3.237 1.689 0.0005">
+    <body name="blue_sakura_3" pos="3.322 1.462 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -419,7 +419,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_4" pos="3.152 1.689 0.0005">
+    <body name="blue_sakura_4" pos="3.322 1.547 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -427,7 +427,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_5" pos="3.067 1.689 0.0005">
+    <body name="blue_sakura_5" pos="3.237 1.547 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -435,7 +435,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_6" pos="3.407 1.774 0.0005">
+    <body name="blue_sakura_6" pos="3.322 1.689 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -443,7 +443,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_7" pos="3.322 1.774 0.0005">
+    <body name="blue_sakura_7" pos="3.237 1.689 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -451,7 +451,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_8" pos="3.237 1.774 0.0005">
+    <body name="blue_sakura_8" pos="3.322 1.774 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -459,7 +459,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_9" pos="3.152 1.774 0.0005">
+    <body name="blue_sakura_9" pos="3.322 1.859 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -467,7 +467,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_10" pos="3.067 1.774 0.0005">
+    <body name="blue_sakura_10" pos="3.237 1.859 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -475,7 +475,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_11" pos="3.407 1.859 0.0005">
+    <body name="blue_sakura_11" pos="3.322 2.001 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -483,7 +483,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_12" pos="3.322 1.859 0.0005">
+    <body name="blue_sakura_12" pos="3.237 2.001 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -491,7 +491,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_13" pos="3.237 1.859 0.0005">
+    <body name="blue_sakura_13" pos="3.322 2.086 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -499,7 +499,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_14" pos="3.152 1.859 0.0005">
+    <body name="blue_sakura_14" pos="3.322 2.171 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -507,7 +507,7 @@
       <geom class="bottle" type="cylinder" size="0.0143 0.0075" pos="0 0 0.1906"/>
       <geom class="bottle_cap" type="cylinder" size="0.0155 0.0085" pos="0 0 0.2045" material="cap_blue"/>
     </body>
-    <body name="blue_sakura_15" pos="3.067 1.859 0.0005">
+    <body name="blue_sakura_15" pos="3.237 2.171 0.0005">
       <freejoint/>
       <inertial pos="0 0 0.0852" mass="0.15" diaginertia="0.0006 0.0006 0.0001"/>
       <geom class="bottle" type="cylinder" size="0.034 0.0788" pos="0 0 0.0788"/>
@@ -648,7 +648,7 @@
         <inertial pos="0 0 0" mass="0.8" diaginertia="0.01 0.01 0.01"/>
         <geom class="robot_visual" type="box" size="0.025 0.15 0.04" pos="0.025 0 0.06" material="robot_black"/>
         <body name="robot_arm" pos="0 0 0" gravcomp="1">
-          <joint name="robot_extend" type="slide" axis="1 0 0" range="0 0.42"/>
+          <joint name="robot_extend" type="slide" axis="1 0 0" range="0 0.46"/>
           <inertial pos="0 0 0" mass="0.6" diaginertia="0.01 0.01 0.01"/>
           <!-- 腕: 長さ 0.5 m の角パイプ. 縮めると機体の上に収まり, 伸ばすと前に出る -->
           <geom class="robot_visual" type="box" size="0.25 0.02 0.02" pos="-0.17 0 0.06" material="robot_aluminium"/>
@@ -795,7 +795,7 @@
     <velocity name="robot_wz" joint="robot_yaw" kv="30" forcerange="-15 15"/>
     <!-- リフトとアームは位置で動かす. 速さはシミュレーターのノードが目標を少しずつ動かして決める -->
     <position name="robot_lift" joint="robot_lift" kp="8000" dampratio="1" ctrlrange="0 0.35" forcerange="-400 400"/>
-    <position name="robot_extend" joint="robot_extend" kp="2000" dampratio="1" ctrlrange="0 0.42"/>
+    <position name="robot_extend" joint="robot_extend" kp="2000" dampratio="1" ctrlrange="0 0.46"/>
     <!-- 爪: 位置で動かし, 挟む力は forcerange で頭打ちにする (6 か所それぞれ) -->
     <position name="robot_jaw1" joint="robot_jaw1l" kp="3000" dampratio="1" ctrlrange="0 0.008" forcerange="-15 15"/>
     <position name="robot_jaw2" joint="robot_jaw2l" kp="3000" dampratio="1" ctrlrange="0 0.008" forcerange="-15 15"/>

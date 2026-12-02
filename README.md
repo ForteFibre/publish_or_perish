@@ -95,30 +95,33 @@ ros2 launch publish_or_perish match.launch.xml
 - 桜ボトルは, 置いたときに「下の番号の共通ゾーンが全部埋まっている」「自分の雑草ボトルが全部立っている」「(12 番は) 五分咲き」のときだけ数える。数えないときは画面に理由が出る。あとから条件がそろっても, 置き直すまで数えない
 - 試合中に, ロボットの正射影 (ハンドを含む) が相手のコートに入ると強制リトライ (止まる)。Y (または `/match/retry`) でスタートゾーンに戻り, 持っていたボトルは最初の位置に戻る
 
-ロボット: 450 x 450 mm の全方向に動ける台車, マストを上下するリフト (0〜0.35 m), 前へ伸びるアーム (0〜0.42 m), ボトルを横 3 x 奥 2 に並べてつかむハンド。
-アームを縮めると 0.57 x 0.45 x 0.66 m (初期制限 700 mm 角に入る), 伸ばしきると前後 0.99 m (展開制限 1000 mm 角に入る)。重さは 12 kg。
+ロボット: 450 x 450 mm の全方向に動ける台車, マストを上下するリフト (0〜0.35 m), 前へ伸びるアーム (0〜0.46 m), ボトルの胴を 2 枚の爪で挟むハンド (横 3 x 奥 2 の 6 か所), 台車の上の投げる腕。ボトルとサイコロは MuJoCo の接触で動く (爪で挟んで摩擦で持つ, 爪の先で押して転がす, 腕で振って投げる)。
+関節の端の組み合わせ 16 通りで測ると, 初期 (全部 0) は前後 0.535 x 幅 0.450 x 高さ 0.660 m (初期制限 700 mm 角), 最大で前後 0.995 m (展開制限 1000 mm 角)。重さは 14.58 kg (重量制限 20 kg)。
 
 | 名前 | 型 | 向き | 内容 |
 |---|---|---|---|
-| `/robot/cmd_vel` | `geometry_msgs/msg/Twist` | 送る | 台車の速度 (機体座標, x 前 / y 左)。0.5 秒途切れると止まる。最大 2 m/s, 3 rad/s |
-| `/robot/arm/extend` `/robot/arm/lift` | `std_msgs/msg/Float64` | 送る | アームの伸び (0〜0.42 m)・リフトの高さ (0〜0.35 m) の目標。0.4 m/s・0.3 m/s で動く |
+| `/robot/cmd_vel` | `geometry_msgs/msg/Twist` | 送る | 台車の速度 (機体座標, x 前 / y 左)。0.5 秒途切れると止まる。最大 2 m/s, 3 rad/s。回る速さが 0 の間は向きを保つ |
+| `/robot/arm/extend` `/robot/arm/lift` | `std_msgs/msg/Float64` | 送る | アームの伸び (0〜0.46 m)・リフトの高さ (0〜0.35 m) の目標。0.4 m/s・0.3 m/s で動く |
 | `/robot/arm/extend_now` `/robot/arm/lift_now` | `std_msgs/msg/Float64` | 受ける | 今の伸び・高さ [m] |
+| `/robot/hand/grip` | `std_msgs/msg/Float64MultiArray` | 送る | 6 か所の爪の目標 (0 開く〜1 閉じる)。並びは 前の列の 左・中・右, 奥の列の 左・中・右 |
+| `/robot/hand/grip_now` | `std_msgs/msg/Float64MultiArray` | 受ける | 6 か所の爪の今の閉じ具合 (何かを挟むとそこで止まる) |
+| `/robot/hand/holding` | `std_msgs/msg/Int32MultiArray` | 受ける | 6 か所それぞれ, 閉じた爪がボトルを挟んでいれば 1 (床に下ろしていても 1) |
+| `/robot/hand/in_range` | `std_msgs/msg/Int32MultiArray` | 受ける | 6 か所それぞれ, 立っているボトルが挟める位置 (爪の間の真ん中から横 8 mm・前後 10 mm, リフト 0.12 m 以下) にあれば 1 |
+| `/robot/thrower/angle` | `std_msgs/msg/Float64` | 送る | 投げる腕の角度の目標 (0〜1.3 rad)。皿に載せた除草剤ボトルを後ろへ投げる (0.8 rad で約 1.6 m, 1.0 rad で約 2.2 m) |
+| `/robot/thrower/angle_now` | `std_msgs/msg/Float64` | 受ける | 投げる腕の今の角度 [rad] |
 | `/robot/pose` | `geometry_msgs/msg/Pose` | 受ける | 台車の位置 [m] と向き (z 軸まわりのクォータニオン)。原点はフィールドの中心, x は赤コートから青コートへ, y はスタートゾーンから奥へ |
-| `/robot/dice_top` `/robot/carrying` | `std_msgs/msg/Int32` | 受ける | サイコロの上の目 (サイコロゾーンの外なら 0)・持っている本数 |
-| `/operator/button` | `std_msgs/msg/Int32` | 受ける | 画面で押した数字キー (1〜4)。半自動で使う |
+| `/robot/dice_top` `/robot/carrying` | `std_msgs/msg/Int32` | 受ける | サイコロの上の目 (サイコロゾーンの外なら 0)・持っている本数 (ロボットに触れていて床と木枠に触れていない) |
+| `/operator/button` | `std_msgs/msg/Int32` | 受ける | 画面で押した数字キー (1〜5)。半自動で使う |
 | `/robot/status` | `std_msgs/msg/String` | 受ける | 上のまとめと最後の操作の結果 (JSON。`last_action` は英語の文, `action` はキーと値) |
-| `/robot/grab` | `std_srvs/srv/Trigger` | 呼ぶ | ハンドの前に立っているボトル (自チームの桜ボトルと除草剤ボトル) をつかむ。リフトを 0.03 m 以下に下ろしておく。持てるのはサイコロの目の数まで (ルール 5.4) |
-| `/robot/place` | `std_srvs/srv/Trigger` | 呼ぶ | ハンドの真ん中のボトルを今の高さで離す (下ろしてから離す) |
-| `/robot/throw` | `std_srvs/srv/Trigger` | 呼ぶ | 持っている除草剤ボトルを 1 本, 前へ投げる (前 3.5 m/s, 上 2.5 m/s) |
-| `/robot/dice` | `std_srvs/srv/Trigger` | 呼ぶ | ハンドから 0.2 m 以内のサイコロを前へ 1 面転がす |
 | `/robot/signal` | `std_srvs/srv/Trigger` | 呼ぶ | 合図 (満開宣言) の灯りを付ける / 消す |
 | `/match/start` `/match/retry` `/match/reset` | `std_srvs/srv/Trigger` | 呼ぶ | 試合を始める (セッティング中は飛ばす)・リトライ・最初の位置に戻す |
 | `/match/status` | `std_msgs/msg/String` | 受ける | モード・試合の段階・残り時間・得点の内訳・練習の課題 (JSON) |
 
-- service の結果は response の `message` に英語で返る (できなかった理由も)。画面には日本語の訳が出る
-- 台車は木枠 (高さ 89 mm) を越えられない。スタートゾーンは外周と木枠に囲まれていて, 右 (+x) から出る。アームとハンドは何にも当たらない
-- 持っているボトルの底は, リフトの高さ + 5 mm。底が 89 mm より低いまま木枠に重なると, そのボトルはその場に落ちる
-- 解答例 (講師用): `ros2 run publish_or_perish_answers match_semi` (半自動。台車はキー, 機構はボタン 1〜4) / `ros2 run publish_or_perish_answers match_auto` (自動。満開宣言まで)
+- 台車は木枠 (高さ 89 mm) を越えられない。スタートゾーンは外周と木枠に囲まれていて, 右 (+x) から出る
+- 持っているボトルの底は, リフトの高さ + 5 mm。運ぶときはリフトを 0.30 m にすると, 木枠と雑草ボトル (0.275 m) の上を通れる
+- ボトルを持ったまま, リフトが 0.15 m より低いのにアームを 0.09 m より縮めると, 奥の列のボトルが投げる腕の皿に当たる (キーではそこで止まる)
+- サイコロは押して転がすと 1 回で 0.15 m 動く。6 は 2 回転がす必要があってサイコロゾーンから出るので, このロボットで出せる目は 5 まで。桜ボトルは 5 本ずつ 3 組に並べてある (並べ方はチームが決めてよい, ルール 3.2)
+- 解答例 (講師用): `ros2 run publish_or_perish_answers match_semi` (半自動。台車はキー, 機構はボタン 1〜5) / `ros2 run publish_or_perish_answers match_auto` (自動。満開宣言まで)
 - フィールドは `tools/harurobo2027_field.py` が `publish_or_perish/models/harurobo2027/harurobo2027.xml` に書き出す。寸法は運営委員会のフィールド CAD から取った (取り方はスクリプトの先頭)。直したら書き出し直し, `python3 tools/mjcf_export.py publish_or_perish/models/harurobo2027/harurobo2027.xml publish_or_perish/web/public/scenes/harurobo2027` で画面用の形も作り直す
 
 ## 戦車ゲーム (見本)
