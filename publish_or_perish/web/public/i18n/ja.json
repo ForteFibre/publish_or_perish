@@ -644,7 +644,12 @@
       "wires": "配線",
       "shop": "お店",
       "achievements": "実績",
-      "sound": "音"
+      "sound": "音",
+      "modes": "ほかのモード"
+    },
+    "modes": {
+      "match": "大会モード",
+      "tank": "戦車ゲーム"
     },
     "modal": {
       "shop": "お店",
@@ -759,6 +764,9 @@
       "none": "まだ",
       "enemies_title": "敵の種類",
       "pick": "面を選ぶ",
+      "modes": "ほかのモード",
+      "to_farm": "農場",
+      "to_match": "大会モード",
       "conn_wait": "シミュレーターにつないでいる",
       "conn_ng": "シミュレーターにつながっていない"
     },

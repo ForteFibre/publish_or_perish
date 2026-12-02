@@ -241,6 +241,9 @@
       "none": "not yet",
       "enemies_title": "Enemy types",
       "pick": "Pick a stage",
+      "modes": "Other modes",
+      "to_farm": "Farm",
+      "to_match": "Contest mode",
       "conn_wait": "Connecting to the simulator",
       "conn_ng": "Not connected to the simulator"
     },

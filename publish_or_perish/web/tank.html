@@ -41,6 +41,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #stages { display: flex; gap: 4px; flex-wrap: wrap; }
 #stages button { border: 1px solid var(--edge); background: #fff; border-radius: 8px; font: inherit; font-size: 13px; padding: 3px 10px; cursor: pointer; }
 #stages button.on { background: #4f8f3a; color: #fff; border-color: #4f8f3a; font-weight: 700; }
+#apps { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 12px; align-items: center; padding: 8px 14px; font-size: 13px; }
+#apps span { color: var(--sub); font-size: 12px; }
+#apps a { color: #2f6fb0; text-decoration: none; font-weight: 700; }
+#apps a:hover { text-decoration: underline; }
 #banner { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 14px 34px; text-align: center; pointer-events: none; }
 #banner.hide { display: none; }
 #banner .k { font-size: 13px; color: var(--sub); }
@@ -78,6 +82,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   <h3 data-tr="tank.hud.pick">面を選ぶ</h3>
   <div id="stages"></div>
 </div>
+<div id="apps" class="card"><span data-tr="tank.hud.modes"></span><a href="index.html" data-tr="tank.hud.to_farm"></a><a href="match.html" data-tr="tank.hud.to_match"></a></div>
 <div id="banner" class="card hide"><div class="k" id="bannerK"></div><div class="t" id="bannerT"></div><div class="s" id="bannerS"></div></div>
 <script type="module" src="/src/tank/main.ts"></script>
 </body>

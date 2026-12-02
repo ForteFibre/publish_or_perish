@@ -18,6 +18,9 @@ body[data-mode="match"] #timer { display: block; }
 #modes { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); display: none; gap: 4px; padding: 5px; }
 body[data-mode] #modes { display: flex; }
 #modes button { border: none; background: transparent; font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 10px; cursor: pointer; color: var(--sub); }
+#modes .sep { width: 1px; margin: 4px 4px; background: var(--line); }
+#modes a.app { font-size: 13px; padding: 6px 10px; border-radius: 10px; color: #2f6fb0; text-decoration: none; align-self: center; }
+#modes a.app:hover { background: #efe6cc; }
 #modes button.on { background: #4f8f3a; color: #fff; font-weight: 700; }
 #modes button:hover:not(.on) { background: #efe6cc; }
 #side { position: fixed; right: 16px; top: 16px; width: 330px; max-height: calc(100vh - 32px); overflow: auto; padding: 12px 16px; font-size: 13px; display: none; }
@@ -130,6 +133,9 @@ body:not([data-mode="match"]) #drive tr.m { display: none; }
   <button data-mode="free">自由走行</button>
   <button data-mode="course">練習</button>
   <button data-mode="match">試合</button>
+  <span class="sep"></span>
+  <a class="app" href="index.html">農場へ</a>
+  <a class="app" href="tank.html">戦車ゲームへ</a>
 </div>
 <div id="side" class="card"></div>
 <div id="drive" class="card" style="display:none">

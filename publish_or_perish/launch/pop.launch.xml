@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!--
+  pop.launch.xml
+  農場 (farm_node), 大会モード (match_sim.py), 戦車ゲーム (tank_sim.py) をまとめて起動する.
+  rosbridge と画面の HTTP サーバーは 1 つずつで, 3 つの画面を同じポートから配る.
+  画面の「ほかのモード」から行き来できる.
+    http://localhost:8765            農場
+    http://localhost:8765/match.html 大会モード
+    http://localhost:8765/tank.html  戦車ゲーム
+  farm.launch.xml・match.launch.xml・tank.launch.xml は 1 つだけを起動する (ほかの画面はシミュレーターにつながらない).
+  引数は farm.launch.xml と同じものに, rosbridge_port を足した.
+    reset       : true で農場の保存を消して最初から
+    web_port    : 画面の HTTP のポート
+    rosbridge_port : rosbridge のポート
+    save_path   : 農場の保存先 (空なら ~/.publish_or_perish/save.txt)
+    workspace   : 農場が点検するワークスペース
+    package     : 農場が点検するパッケージ
+    start_stage : 農場をこのステージから始める (0 なら記録どおり)
+-->
+<launch>
+  <arg name="reset" default="false"/>
+  <arg name="web_port" default="8765"/>
+  <arg name="rosbridge_port" default="9090"/>
+  <arg name="save_path" default=""/>
+  <arg name="workspace" default="~/src26_ws"/>
+  <arg name="package" default="tutorial_nodes"/>
+  <arg name="start_stage" default="0"/>
+
+  <node pkg="publish_or_perish" exec="farm_node" name="farm" output="screen">
+    <param name="reset" value="$(var reset)"/>
+    <param name="web_port" value="$(var web_port)"/>
+    <param name="save_path" value="$(var save_path)"/>
+    <param name="workspace" value="$(var workspace)"/>
+    <param name="package" value="$(var package)"/>
+    <param name="start_stage" value="$(var start_stage)"/>
+  </node>
+  <node pkg="publish_or_perish" exec="match_sim.py" name="match_sim" output="screen"/>
+  <node pkg="publish_or_perish" exec="tank_sim.py" name="tank_sim" output="screen"/>
+
+  <include file="$(find-pkg-share rosbridge_server)/launch/rosbridge_websocket_launch.xml">
+    <arg name="port" value="$(var rosbridge_port)"/>
+  </include>
+
+  <executable cmd="python3 $(find-pkg-share publish_or_perish)/scripts/web_server.py $(var web_port) $(find-pkg-share publish_or_perish)/web $(var rosbridge_port)"
+    output="log"/>
+</launch>

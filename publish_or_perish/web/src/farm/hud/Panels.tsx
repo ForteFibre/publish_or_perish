@@ -315,6 +315,17 @@ export function Buttons() {
           </Pill>
         </Button>
       </Tooltip>
+      <Menu
+        trigger={
+          <Button aria-label={tr('ui.buttons.modes')} className={squash} icon={<Icon.Gamepad2 size={20} aria-hidden />}>
+            <span className={label}>{tr('ui.buttons.modes')}</span>
+          </Button>
+        }
+        items={[
+          { label: tr('ui.modes.match'), icon: <Icon.Trophy size={16} aria-hidden />, onSelect: () => location.assign('match.html') },
+          { label: tr('ui.modes.tank'), icon: <Icon.Gamepad2 size={16} aria-hidden />, onSelect: () => location.assign('tank.html') },
+        ]}
+      />
       <Tooltip label={tr('ui.buttons.sound')}>
         <ToggleButton
           iconOnly
