@@ -36,30 +36,9 @@
   "match": {
     "loaded": "Loaded {{path}}: {{bodies}} bodies, {{geoms}} geoms.",
     "reset": "Moved everything back to the start.",
-    "dropped": "{{name}} hit the wooden frame and fell. Raise the lift to {{height}} m or more to cross it.",
-    "grab": {
-      "lift_high": "The lift is too high ({{lift}} m). Lower it to {{max}} m or less, then grab.",
-      "none": "No standing bottle in front of the hand (from the hand center: {{front}} to {{back}} m forward, within {{side}} m left or right).",
-      "full": "The dice shows {{limit}}, so you can't hold more. You hold {{held}} bottles (rule 5.4).",
-      "done": "Grabbed {{n}} bottles ({{names}}). You hold {{held}}.",
-      "done_rest": "Grabbed {{n}} bottles ({{names}}). You hold {{held}}. The dice shows {{limit}}, so {{rest}} more can't be held."
-    },
-    "place": {
-      "none": "You are not holding a bottle.",
-      "done": "Released {{name}} (bottom height {{z}} m, zone: {{zone}}).",
-      "outside": "outside the zones"
-    },
-    "throw": {
-      "none": "You are not holding a herbicide bottle.",
-      "done": "Threw {{name}} ({{fwd}} m/s forward, {{up}} m/s up)."
-    },
-    "dice": {
-      "far": "The dice is too far ({{dist}} m from the hand center). Move within {{reach}} m.",
-      "done": "Rolled the dice ({{before}} -> {{after}})."
-    },
     "grip": {
       "bad": "/robot/hand/grip has {{n}} values. Send {{want}} (front row left, center, right, then back row left, center, right).",
-      "none_held": "Nothing is held in the hand.",
+      "none_held": "No jaw is holding a bottle (P opens one jaw that holds a bottle).",
       "state": "Closed jaws: {{closed}}"
     },
     "held": "Picked up: {{names}} (holding {{held}})",
@@ -124,7 +103,8 @@
       "none_mech": "Your node has not moved the mechanism.",
       "button": "A button was pressed. In auto, nobody touches anything.",
       "lift_other": "The lift was moved with keys or CLI. Move it with your node.",
-      "demo": "This run used the example node, so it is not counted. Stop the example and press R to start over."
+      "demo": "This run used the example node, so it is not counted. Stop the example and press R to start over.",
+      "manual_node": "Manual tasks are done with keys. This run used your node, so it is not counted. Press R to start over."
     },
     "item": {
       "A": "First entry into area 2",
@@ -150,18 +130,18 @@
     },
     "task": {
       "m_exit": "Leave the start zone and enter area 2",
-      "m_dice": "Make the dice show 6",
+      "m_dice": "Push the dice to show 5",
       "m_grab": "Grab a sakura bottle",
       "m_place": "Place a sakura bottle in common zone 1",
       "m_half": "Reach half bloom",
       "m_bloom": "Declare full bloom",
-      "s_button": "With button 1, your node raises the lift",
-      "s_grab": "With button 1, your node grabs bottles",
-      "s_place": "With button 2, your node places a bottle",
-      "s_dice": "With button 3, your node rolls the dice",
+      "s_button": "With button 1, your node gets the hand ready",
+      "s_grab": "With button 2, your node grabs bottles",
+      "s_place": "With button 3, your node places a bottle",
+      "s_dice": "With button 4, your node rolls the dice",
       "s_bloom": "Declare full bloom in semi-auto",
       "a_exit": "Enter area 2 with your node only",
-      "a_dice": "Make the dice show 6 with your node only",
+      "a_dice": "Make the dice show 5 with your node only",
       "a_place": "Place in common zone 1 with your node only",
       "a_bloom": "Declare full bloom within 3 min with your node only"
     }

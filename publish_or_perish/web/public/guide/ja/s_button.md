@@ -1,33 +1,36 @@
-# ボタン 1 で、自分のノードがリフトを上げる
+# ボタン 1 で、自分のノードがハンドを構える
 
 ## やること
 
-自分のノード `semi_node` を書く。画面で数字キーの **1** を押したら、`semi_node` がリフトを 0.12 m に上げる。
+自分のノード `semi_node` を書く。画面で数字キーの **1** を押したら、`semi_node` がリフトを 0.05 m、アームを 0.15 m にする。ボトルを挟む前の構え (手動の「桜ボトルをつかむ」の手順 4 と同じ)。
 
 ## 半自動とは
 
-ここからは、台車は今までどおりキーで走らせ、機構 (アーム・リフト・つかむ・置く) は自分のノードに任せる。人は「今つかんで」「今置いて」の合図だけを出す。本物のロボコンの半自動の機体も、同じ分け方をよく使う。
+ここからは、台車は今までどおりキーで走らせ、機構 (アーム・リフト・爪) は自分のノードに任せる。人は「今構えて」「今つかんで」の合図だけを出す。本物のロボコンの半自動の機体も、同じ分け方をよく使う。
 
 ```
 人 (キー)                          自分のノード semi_node
   1 を押す ── /operator/button ──▶ 受け取って
-                                   /robot/arm/lift に 0.12 を送る ──▶ シミュレーター (リフトが上がる)
+                                   /robot/arm/lift に 0.05 を送る   ──▶ シミュレーター (リフトが動く)
+                                   /robot/arm/extend に 0.15 を送る ──▶ シミュレーター (アームが伸びる)
 ```
 
-画面の数字キー 1〜4 を押すと、シミュレーターが `/operator/button` にその数を送る。
+画面の数字キー 1〜5 を押すと、シミュレーターが `/operator/button` にその数を送る。
 
 ## シミュレーターの topic と service
 
-半自動と自動で使うものを全部並べる。この課題で使うのは太字の 2 つ。
+半自動と自動で使うものを全部並べる。この課題で使うのは太字の 3 つ。
 
 | 名前 | 型 | 向き | 中身 |
 |---|---|---|---|
-| **`/operator/button`** | `std_msgs/msg/Int32` | 受ける | 画面で押した数字キー (1〜4) |
+| **`/operator/button`** | `std_msgs/msg/Int32` | 受ける | 画面で押した数字キー (1〜5) |
 | **`/robot/arm/lift`** | `std_msgs/msg/Float64` | 送る | リフトの高さの目標 [m] (0〜0.35)。0.3 m/s で動く |
-| `/robot/arm/extend` | `std_msgs/msg/Float64` | 送る | アームの伸びの目標 [m] (0〜0.42)。0.4 m/s で動く |
+| **`/robot/arm/extend`** | `std_msgs/msg/Float64` | 送る | アームの伸びの目標 [m] (0〜0.46)。0.4 m/s で動く |
 | `/robot/arm/lift_now` `/robot/arm/extend_now` | `std_msgs/msg/Float64` | 受ける | 今の高さ・伸び [m] |
-| `/robot/grab` `/robot/place` `/robot/dice` `/robot/signal` | `std_srvs/srv/Trigger` (service) | 呼ぶ | つかむ・置く・サイコロ・合図。キーの G P X Z と同じ |
-| `/robot/cmd_vel` | `geometry_msgs/msg/Twist` | 送る | 台車の速度 (自動で使う) |
+| `/robot/hand/grip` | `std_msgs/msg/Float64MultiArray` | 送る | 6 か所の爪の目標 (0 開く〜1 閉じる)。キーの G H P と同じ |
+| `/robot/hand/holding` `/robot/hand/in_range` | `std_msgs/msg/Int32MultiArray` | 受ける | 6 か所それぞれ、閉じた爪がボトルを挟んでいれば 1 / 挟める位置にボトルがあれば 1 |
+| `/robot/signal` | `std_srvs/srv/Trigger` (service) | 呼ぶ | 合図 (満開宣言)。キーの Z と同じ |
+| `/robot/cmd_vel` | `geometry_msgs/msg/Twist` | 送る | 台車の速度 (自動で使う)。回る速さが 0 の間は、そのときの向きを保つ |
 | `/robot/pose` | `geometry_msgs/msg/Pose` | 受ける | 台車の位置と向き (自動で使う) |
 | `/robot/dice_top` `/robot/carrying` | `std_msgs/msg/Int32` | 受ける | サイコロの上の目・持っている本数 |
 
@@ -70,14 +73,15 @@ void on_number(const std_msgs::msg::Int32 & m)
 1. `~/src26_ws/src/tutorial_nodes/src/semi_node.cpp` を作る。ステージ 4 の `board_node` などをコピーして始めるとよい。クラス名とノード名を `SemiNode` / `semi_node` にする。
 2. Subscriber を作る: `/operator/button` を `std_msgs::msg::Int32` で受け取る。
 3. Publisher を作る: `/robot/arm/lift` に `std_msgs::msg::Float64` を送る。
-4. 受け取った関数の中で、`data` が 1 なら 0.12 を送る。
-5. CMakeLists.txt に 1 行足す (package.xml の `std_msgs` は農場で足してある)。
+4. もう 1 つ Publisher を作る: `/robot/arm/extend` に `std_msgs::msg::Float64` を送る。
+5. 受け取った関数の中で、`data` が 1 なら、lift に 0.05、extend に 0.15 を送る。
+6. CMakeLists.txt に 1 行足す (package.xml の `std_msgs` は農場で足してある)。
 
 ```cmake
 ament_auto_add_executable(semi_node src/semi_node.cpp)
 ```
 
-6. ビルドして起動する。
+7. ビルドして起動する。
 
 ```bash
 cd ~/src26_ws
@@ -85,7 +89,7 @@ colcon build --symlink-install --merge-install --packages-select tutorial_nodes
 ros2 run tutorial_nodes semi_node
 ```
 
-7. 画面をクリックしてから 1 を押す。左上の「リフト」が 0.12 m になれば済み。
+8. 画面をクリックしてから 1 を押す。左上の「リフト」が 0.05 m、「アーム」が 0.15 m になれば済み。
 
 ## ヒント
 
@@ -104,6 +108,7 @@ ros2 run tutorial_nodes semi_node
 ```cpp
 rclcpp::Subscription<std_msgs::msg::Int32>::SharedPtr button_sub_;
 rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr lift_pub_;
+rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr extend_pub_;
 ```
 
 </details>
@@ -112,6 +117,6 @@ rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr lift_pub_;
 
 ## うまくいかないとき
 
-- **1 を押してもリフトが上がらない:** 別のターミナルで `ros2 topic echo /operator/button` を見る。何も出なければ、画面がキーを受け取っていない (画面をクリックする)。数が出るなら、`ros2 topic echo /robot/arm/lift` で自分のノードが送っているかを見る。
-- **リフトは上がったのに済まない:** U キーで上げると数えない (右のパネルに「キーか CLI で動かした」と出る)。R で戻してから、1 で上げる。
+- **1 を押してもリフトが動かない:** 別のターミナルで `ros2 topic echo /operator/button` を見る。何も出なければ、画面がキーを受け取っていない (画面をクリックする)。数が出るなら、`ros2 topic echo /robot/arm/lift` で自分のノードが送っているかを見る。
+- **リフトは動いたのに済まない:** U J キーで動かすと数えない (右のパネルに「キーか CLI で動かした」と出る)。R で戻してから、1 で動かす。
 - **`ros2 topic pub /robot/arm/lift ...` で試した:** CLI も数えない。試すのはよいが、課題は自分のノードで済ませる。

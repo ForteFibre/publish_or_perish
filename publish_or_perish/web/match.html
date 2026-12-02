@@ -88,13 +88,14 @@ button.link { border: none; background: none; color: #2f6fb0; font: inherit; fon
 #checks .ng i { background: var(--red); }
 #checks .wait i { background: #d8caa3; }
 #note { position: fixed; left: 16px; bottom: 16px; padding: 8px 12px; font-size: 12px; color: var(--sub); }
-#drive { position: fixed; left: 16px; top: 16px; padding: 12px 16px; font-size: 13px; width: 330px; }
+#drive { position: fixed; left: 16px; top: 16px; padding: 12px 16px; font-size: 13px; width: 330px; max-height: calc(100vh - 80px); overflow: auto; }
 #drive h3 { margin: 0 0 6px; font-size: 15px; }
 #drive table { border-collapse: collapse; width: 100%; }
 #drive td { padding: 2px 0; border-top: 1px dashed var(--line); }
 #drive td:first-child { white-space: nowrap; padding-right: 8px; }
 kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; background: #fff; text-align: center; font-family: inherit; font-size: 12px; }
 #drive .st { margin-top: 8px; font-size: 12px; color: var(--sub); }
+#drive .st.top { margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 #drive #pose, #drive #arm { font-variant-numeric: tabular-nums; color: var(--ink); }
 #checks h3 { display: flex; justify-content: space-between; align-items: baseline; }
 #checks h3 b { font-size: 30px; font-variant-numeric: tabular-nums; }
@@ -112,6 +113,19 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 body:not([data-mode="match"]) #drive tr.m { display: none; }
 #drive #action { margin: 4px 0; padding: 4px 6px; border-radius: 6px; }
 #drive #action:empty { display: none; }
+#hand { margin: 6px 0 2px; }
+#hand .lbl { font-size: 11px; }
+#hand .grid { display: grid; grid-template-columns: repeat(3, 34px); gap: 3px; margin: 3px 0; }
+#hand .grid span { height: 22px; border-radius: 5px; display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 2px solid #c9bc98; background: #fff; color: #9a9a8a; }
+#hand .grid span.closed { background: #d8caa3; color: #5d6b5a; }
+#hand .grid span.in { background: #4caf50; border-color: #2d6a1f; color: #fff; }
+#hand .grid span.hold { background: #e8a923; border-color: #8a5600; color: #fff; }
+#hand .legend { font-size: 11px; }
+#hand .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 2px 0 6px; vertical-align: -1px; border: 1px solid #c9bc98; background: #fff; }
+#hand .legend i:first-child { margin-left: 0; }
+#hand .legend i.hold { background: #e8a923; }
+#hand .legend i.in { background: #4caf50; }
+#hand .legend i.closed { background: #d8caa3; }
 #drive #slow:not(:empty) { margin: 4px 0; padding: 4px 6px; border-radius: 6px; background: #fff6dc; color: #8a5600; font-weight: 700; }
 #drive #action.ok { background: #e3f4dc; color: #2d6a1f; }
 #drive #action.ng { background: #fbe3df; color: #9a2a1d; }
@@ -139,6 +153,7 @@ body:not([data-mode="match"]) #drive tr.m { display: none; }
 </div>
 <div id="side" class="card"></div>
 <div id="drive" class="card" style="display:none">
+  <div class="st top"><div id="pose">-</div><div id="arm">-</div><div id="hand"><span class="lbl">爪 (上から見て上が前)</span><div class="grid"><span data-slot="1">1</span><span data-slot="2">2</span><span data-slot="3">3</span><span data-slot="4">4</span><span data-slot="5">5</span><span data-slot="6">6</span></div><div class="legend"><i class="hold"></i>挟んでいる <i class="in"></i>挟める位置 <i class="closed"></i>閉じている <i class="open"></i>開いている</div></div><div id="slow"></div><div id="action"></div><div id="conn">シミュレーターにつないでいる</div></div>
   <h3>キーの操作</h3>
   <table>
     <tr><td><kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd></td><td>前・後・左・右 (横に動く)</td></tr>
@@ -147,16 +162,15 @@ body:not([data-mode="match"]) #drive tr.m { display: none; }
     <tr><td><kbd>I</kbd> <kbd>K</kbd></td><td>アームを伸ばす・縮める</td></tr>
     <tr><td><kbd>U</kbd> <kbd>J</kbd></td><td>リフトを上げる・下げる</td></tr>
     <tr><td><kbd>G</kbd> <kbd>H</kbd></td><td>爪を全部閉じる・全部開ける (6 か所. 胴を挟む)</td></tr>
-    <tr><td><kbd>P</kbd></td><td>持っている爪を 1 つ開ける (下ろしてから押すと立てて置ける)</td></tr>
+    <tr><td><kbd>P</kbd></td><td>挟んでいる爪を 1 つ開ける (床まで下ろしてから押すと立てて置ける)</td></tr>
     <tr><td><kbd>T</kbd></td><td>押すと投げる腕を振る (皿の除草剤を後ろへ投げる). 離すと戻る</td></tr>
-    <tr><td>サイコロ</td><td>リフトを約 0.1 m にして, 爪の先で押すと転がる</td></tr>
+    <tr><td>サイコロ</td><td>リフトを約 0.1 m にして, 爪の先で押すと転がる (目は 5 まで)</td></tr>
     <tr><td><kbd>Z</kbd></td><td>合図 (満開宣言)</td></tr>
-    <tr><td><kbd>1</kbd>〜<kbd>4</kbd></td><td>ボタン (半自動で自分のノードに送る)</td></tr>
+    <tr><td><kbd>1</kbd>〜<kbd>5</kbd></td><td>ボタン (半自動で自分のノードに送る)</td></tr>
     <tr><td><kbd>R</kbd></td><td>最初の位置に戻す</td></tr>
     <tr class="m"><td><kbd>Enter</kbd> <kbd>Y</kbd></td><td>試合を始める・リトライ</td></tr>
     <tr><td><kbd>F</kbd></td><td>カメラがロボットについていく</td></tr>
   </table>
-  <div class="st"><div id="pose">-</div><div id="arm">-</div><div id="slow"></div><div id="action"></div><div id="conn">シミュレーターにつないでいる</div></div>
 </div>
 <div id="guide"><div class="bar"><span>説明 (Esc で閉じる。読んでいる間はキーでロボットは動かない)</span><button id="guideclose">閉じる</button></div><div id="guidebody"></div></div>
 <div id="banner" class="card hide"></div>
