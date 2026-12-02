@@ -67,7 +67,8 @@ private:
   static Step wait(double sec) {return {Step::Wait, sec, 0, 0, 0};}
 
   static constexpr double PI = M_PI;
-  // リフトの高さ [m]: 運ぶとき (雑草ボトル 0.275 m の上を通す) / 挟むとき / 置くとき (床まで下ろす)
+  // リフトの高さ [m]: 運ぶとき / 挟むとき / 置くとき (床まで下ろす).
+  // マスを移るときも CARRY に上げる. 低いと, 持っている横の列のボトルが, 置いたばかりのボトル (高さ 0.213 m) を横切って倒す
   static constexpr double CARRY = 0.30, GRAB = 0.05, PLACE = 0.0;
 
   void add(std::initializer_list<Step> s) {steps_.insert(steps_.end(), s);}
