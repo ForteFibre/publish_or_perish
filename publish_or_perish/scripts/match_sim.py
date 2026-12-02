@@ -62,7 +62,13 @@ import signal
 import subprocess
 import time
 
-import mujoco
+try:
+    import mujoco
+except ImportError:
+    # pip の mujoco が無ければ, CMake が同梱した mujoco (lib/publish_or_perish/vendor/python) を使う.
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor', 'python'))
+    import mujoco
 import numpy as np
 import rclpy
 from ament_index_python.packages import PackageNotFoundError, get_package_prefix, get_package_share_directory

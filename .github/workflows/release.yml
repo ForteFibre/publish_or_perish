@@ -1,0 +1,69 @@
+# タグ v<版> を push すると, publish_or_perish と publish_or_perish_answers の .deb (ROS 2 Jazzy, Ubuntu 24.04) を
+# amd64 と arm64 で作り, GitHub のリリースに添付する. タグの版は package.xml の <version> と同じにする.
+# 手で動かす (workflow_dispatch) と .deb を作って artifact に置くだけで, リリースは作らない.
+# .deb の作り方は tools/build_deb.sh (手元の Docker と同じもの).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # arm64 は手元で作って確かめていないので, 失敗しても amd64 だけでリリースする
+    continue-on-error: ${{ matrix.arch == 'arm64' }}
+    container: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: タグと package.xml の版が同じか確かめる
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for p in publish_or_perish publish_or_perish_answers; do
+            v=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$p/package.xml")
+            if [ "$v" != "$tag" ]; then
+              echo "::error::$p/package.xml の版 ($v) がタグ ($GITHUB_REF_NAME) と違う"
+              exit 1
+            fi
+          done
+
+      - name: .deb を作る
+        shell: bash
+        run: bash tools/build_deb.sh "$GITHUB_WORKSPACE/deb"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: deb/*.deb
+          if-no-files-found: error
+
+  release:
+    needs: deb
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: deb
+          pattern: deb-*
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: deb/*.deb
+          fail_on_unmatched_files: true
