@@ -124,9 +124,14 @@ ros2 launch publish_or_perish match.launch.xml
 - 解答例 (講師用): `ros2 run publish_or_perish_answers match_semi` (半自動。台車はキー, 機構はボタン 1〜5) / `ros2 run publish_or_perish_answers match_auto` (自動。満開宣言まで)
 - フィールドは `tools/harurobo2027_field.py` が `publish_or_perish/models/harurobo2027/harurobo2027.xml` に書き出す。寸法は運営委員会のフィールド CAD から取った (取り方はスクリプトの先頭)。直したら書き出し直し, `python3 tools/mjcf_export.py publish_or_perish/models/harurobo2027/harurobo2027.xml publish_or_perish/web/public/scenes/harurobo2027` で画面用の形も作り直す
 
-## 戦車ゲーム (見本)
+## 戦車ゲーム
 
-上から見た盤の上で戦車を動かし、敵の戦車を全部倒すと次の面に進む。5 面、残機 3。当たり判定は 2D で自前に計算する (MuJoCo は使わない)。
+上から見た盤の上で戦車を動かし、敵の戦車を全部倒すと次の面に進む。当たり判定は 2D で自前に計算する (MuJoCo は使わない)。
+
+モードは 2 つ。画面の上の帯で切り替える。
+
+- 練習: 12 の課題を順に済ませる。段階は 手動 (キーとマウス) → CLI → 半自動 (走るのはキー、砲塔と撃つのは自分のノード) → 自動 (全部自分のノード)。課題ごとに専用の盤 (`PRACTICE`) があり、敵は弱い。残機は減らない。進み具合は `~/.publish_or_perish/tank_course.json`。説明は `web/public/guide/ja/tank_intro.md` と `t*_*.md`。半自動と自動の課題には、お手本 (`publish_or_perish_answers` の `tank_semi`・`tank_auto`) がある
+- 自由に遊ぶ: 5 面、残機 3
 
 ```bash
 ros2 launch publish_or_perish tank.launch.xml
@@ -148,9 +153,10 @@ ros2 launch publish_or_perish tank.launch.xml
 | `/tank/pose` | `geometry_msgs/msg/Pose` | 受ける | 自分の戦車の位置と車体の向き |
 | `/tank/turret_now` | `std_msgs/msg/Float64` | 受ける | 今の砲塔の向き |
 | `/tank/enemies` `/tank/bullets` | `geometry_msgs/msg/PoseArray` | 受ける | 残っている敵の位置と向き・飛んでいる弾の位置と進む向き |
-| `/tank/status` | `std_msgs/msg/String` | 受ける | 面・残機・段階・残りの敵 (JSON) |
+| `/tank/status` | `std_msgs/msg/String` | 受ける | モード・課題・面・残機・段階・残りの敵 (JSON) |
+| `/tank/goal` | `geometry_msgs/msg/Point` | 受ける | 旗の位置 (旗のある練習の盤だけ) |
 
-キーの操作は画面から `/tank/ui` で届く。topic と service は ROS のグラフで送り手を調べ、画面の「この面で動かしたもの」にキー・CLI・自分のノードを分けて出す (大会モードと同じ)。課題と説明はまだない。
+キーの操作は画面から `/tank/ui` で届く。topic と service は ROS のグラフで送り手を調べ、画面の「この面で動かしたもの」にキー・CLI・自分のノードを分けて出す (大会モードと同じ)。練習の課題は、決めた送り手で動かしたときだけ済む。
 
 ## ステージ
 

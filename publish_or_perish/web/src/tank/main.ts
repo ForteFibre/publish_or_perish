@@ -1,8 +1,10 @@
 // 戦車ゲームの画面. tank_sim.py の /tank/state (JSON) を rosbridge で読んで盤を描き, キーとマウスの操作を /tank/ui に送る.
 // キーと自分のノードの操作を, シミュレーターが分けて数えるため, キーは /tank/cmd_vel ではなく /tank/ui で送る.
 // 盤の座標 (x 右, y 奥, 原点は左下の角) を, three.js の (x, 上, -y) に写し, 盤の中心を原点に置く.
+// モードは 自由に遊ぶ (5 面) と 練習 (課題を順に). 練習の札・説明 (public/guide/<言語>/<id>.md) の出し方は大会モードと同じ.
 
-import { initI18n, type Msg, tm, tr } from '@pop/i18n'
+import { esc, expandMessages, render as renderGuide } from '@pop/guide'
+import { currentLang, initI18n, type Msg, tm, tr } from '@pop/i18n'
 import { defaultUrl, RosLink } from '@pop/ros'
 import * as THREE from 'three'
 
@@ -12,10 +14,26 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement
 for (const e of document.querySelectorAll<HTMLElement>('[data-tr]')) e.textContent = tr(e.dataset.tr as string)
 document.title = `Publish or Perish ${tr('tank.title')}`
 
-type Kind = 'player' | 'turret' | 'patrol' | 'ricochet' | 'miner' | 'fast'
+type Kind = 'player' | 'turret' | 'patrol' | 'ricochet' | 'miner' | 'fast' | 'dummy' | 'walker' | 'rookie' | 'scout'
 type TankState = { id: number; kind: Kind; x: number; y: number; yaw: number; turret: number; alive: boolean }
-type Phase = 'intro' | 'play' | 'cleared' | 'dead' | 'gameover' | 'complete'
+type Phase = 'intro' | 'play' | 'cleared' | 'dead' | 'gameover' | 'complete' | 'done'
+type Level = 'manual' | 'cli' | 'semi' | 'auto'
+/** 練習の課題 (tank_sim.py の course_status). 題は訳の表の tank.task.<id>, 段階は tank.level.<id> */
+type Course = {
+  levels: { id: Level; tasks: { id: string; done: boolean }[] }[]
+  /** まだ済んでいない最初の課題 (全部済んだら null) */
+  current: string | null
+  /** 今の盤の課題 */
+  task: string
+  level: Level
+  /** 済まない理由か, 進み具合 */
+  note: Msg | null
+  trial: boolean
+  no_fire: boolean
+}
 type State = {
+  mode: 'free' | 'course'
+  task: string | null
   t: number
   stage: number
   stages: number
@@ -42,6 +60,13 @@ type State = {
   action: Msg | null
   action_ok: boolean
   limits: { bullets: number; mines: number }
+  /** 旗の位置 (旗のある練習の盤だけ) */
+  goal: [number, number] | null
+  course: Course | null
+  /** 知らせ (課題が済んだ・試し・お手本) */
+  message: Msg | null
+  /** 動かしているお手本の種類 */
+  demo: string | null
 }
 
 /** 敵の色. 農場の配色から選んだ. 自分は農場のロボットと同じ白と橙 */
@@ -52,18 +77,32 @@ const KIND_COLOR: Record<Kind, string> = {
   ricochet: '#c4567a',
   miner: '#3f5d7a',
   fast: '#b8322c',
+  // 練習用の弱い敵は薄い色 (的は干し草の色)
+  dummy: '#d9c27a',
+  walker: '#c9b46a',
+  rookie: '#a59bc0',
+  scout: '#8fbfb8',
 }
-const ENEMY_KINDS: Kind[] = ['turret', 'patrol', 'ricochet', 'miner', 'fast']
+/** 動かない敵 (台座の形で描く) */
+const STATIC_KINDS: Kind[] = ['turret', 'dummy', 'rookie']
 const PLAYER_SPEED = 0.9
 const PLAYER_TURN = 3.0
 
 // ---------------------------------------------------------------- 横の札
-$('kinds').innerHTML = (['player', ...ENEMY_KINDS] as Kind[])
-  .map(
-    k =>
-      `<div><i style="background:${KIND_COLOR[k]}"></i><span>${tr(`tank.kind.${k}.name`)}<small>${tr(`tank.kind.${k}.desc`)}</small></span></div>`,
-  )
-  .join('')
+/** 敵の種類の札. 今の盤にいる種類だけを出す */
+let kindsKey = ''
+function showKinds(s: State) {
+  const present = [...new Set(s.tanks.map(t => t.kind))].sort((a, b) => (a === 'player' ? -1 : b === 'player' ? 1 : 0))
+  const key = present.join()
+  if (key === kindsKey) return
+  kindsKey = key
+  $('kinds').innerHTML = present
+    .map(
+      k =>
+        `<div><i style="background:${KIND_COLOR[k]}"></i><span>${tr(`tank.kind.${k}.name`)}<small>${tr(`tank.kind.${k}.desc`)}</small></span></div>`,
+    )
+    .join('')
+}
 const stageButtons: HTMLButtonElement[] = []
 for (let n = 1; n <= 5; n++) {
   const b = document.createElement('button')
@@ -225,7 +264,7 @@ function makeTank(kind: Kind): TankView {
   const color = KIND_COLOR[kind]
   const hullMat = mat(color)
   const topMat = mat(new THREE.Color(color).multiplyScalar(kind === 'player' ? 0.95 : 1.15))
-  if (kind === 'turret') {
+  if (STATIC_KINDS.includes(kind)) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.1, 8), M.track)
     base.position.y = 0.05
     const hull = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), hullMat)
@@ -254,7 +293,7 @@ function makeTank(kind: Kind): TankView {
     }
   }
   const turret = new THREE.Group()
-  turret.position.y = kind === 'turret' ? 0.2 : 0.16
+  turret.position.y = STATIC_KINDS.includes(kind) ? 0.2 : 0.16
   const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.09, 10), topMat)
   dome.position.y = 0.045
   const barrelLen = kind === 'fast' ? 0.28 : 0.22
@@ -331,6 +370,24 @@ const aimLine = new THREE.Line(
 )
 scene.add(aimLine)
 
+// ---------------------------------------------------------------- 旗 (練習の「旗まで走る」)
+const flag = new THREE.Group()
+{
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 6), M.dark)
+  pole.position.y = 0.25
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.01), M.orange)
+  cloth.position.set(0.1, 0.43, 0)
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.26, 0.3, 32),
+    new THREE.MeshBasicMaterial({ color: '#f08a24', transparent: true, opacity: 0.8, depthWrite: false }),
+  )
+  ring.rotation.x = -Math.PI / 2
+  ring.position.y = 0.015
+  flag.add(shadow(pole), shadow(cloth), ring)
+  flag.visible = false
+  scene.add(flag)
+}
+
 const mouse = new THREE.Vector2()
 let mouseIn = false
 const ray = new THREE.Raycaster()
@@ -347,8 +404,17 @@ function mouseOnBoard(): [number, number] | null {
 // ---------------------------------------------------------------- 入力
 const keys = new Set<string>()
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+/** 練習の手動より後の段階では, マウスで砲塔を動かさない (CLI と自分のノードの課題を, マウスが邪魔しないように) */
+const mouseOff = () => state?.mode === 'course' && state.course?.level !== 'manual'
+const guideOpen = () => $('guide').classList.contains('open')
 addEventListener('keydown', e => {
   if (typing(e)) return
+  if (e.code === 'Escape') {
+    closeGuide()
+    return
+  }
+  // 説明を読んでいる間は戦車を動かさない
+  if (guideOpen()) return
   const k = e.key.toLowerCase()
   if (['w', 'a', 's', 'd'].includes(k)) keys.add(k)
   if (e.code === 'Space') {
@@ -368,7 +434,7 @@ canvas.addEventListener('pointerleave', () => {
   mouseIn = false
 })
 canvas.addEventListener('pointerdown', e => {
-  if (e.button === 0) ui('fire')
+  if (e.button === 0 && !mouseOff()) ui('fire')
 })
 canvas.addEventListener('contextmenu', e => e.preventDefault())
 
@@ -382,7 +448,7 @@ setInterval(() => {
   if (v !== 0 || w !== 0 || cmd !== lastDrive) ui(cmd)
   lastDrive = cmd
   const p = state?.tanks.find(t => t.kind === 'player')
-  const m = mouseOnBoard()
+  const m = mouseOff() ? null : mouseOnBoard()
   if (p?.alive && m) {
     const a = Math.atan2(m[1] - p.y, m[0] - p.x)
     if (!(Math.abs(a - lastAim) < 0.01)) {
@@ -454,12 +520,151 @@ function onState(s: State) {
     o.scale.setScalar(0.15 + 0.5 * Math.sqrt(k))
     ;((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - k)
   })
+  flag.visible = !!s.goal
+  if (s.goal) flag.position.copy(at(s.goal[0], s.goal[1]))
+  showKinds(s)
   updateHud(s)
+  showMode(s)
+  showNotice(s)
 }
 
+// ---------------------------------------------------------------- モードと練習の札
+function showMode(s: State) {
+  document.body.dataset.mode = s.mode
+  for (const b of document.querySelectorAll<HTMLElement>('#modes button[data-mode]')) b.classList.toggle('on', b.dataset.mode === s.mode)
+  $('mouseoff').textContent = mouseOff() ? tr('tank.course.mouse_off') : ''
+  if (s.mode === 'course' && s.course) showCourse(s.course, s.demo)
+}
+
+/** 札の中身は, 変わったときだけ描き直す (毎回描き直すと, 押している途中のボタンが入れ替わって押せない) */
+function setCourse(html: string) {
+  const el = $('course')
+  if (el.dataset.html === html) return
+  el.dataset.html = html
+  el.innerHTML = html
+}
+
+function showCourse(c: Course, demo: string | null) {
+  const cur = c.current
+  // お手本: 半自動は tank_semi (走るのはキー), 自動は tank_auto. 手動と CLI はお手本がない
+  const lv = c.levels.find(l => l.tasks.some(t => t.id === cur))?.id
+  const kind = lv === 'semi' || lv === 'auto' ? lv : null
+  let html = c.trial
+    ? `<div class="trial">${esc(tr('tank.course.trial'))} <button class="link" data-ui="trial off">${esc(tr('tank.course.trial_back'))}</button></div>`
+    : ''
+  if (cur) {
+    const demoBtn = demo
+      ? `<button class="go2" data-ui="demo stop">${esc(tr('tank.course.demo_stop'))}</button>`
+      : kind
+        ? `<button class="go2" data-ui="demo ${kind}">${esc(tr('tank.course.demo'))}</button>`
+        : ''
+    const skip = c.trial ? `<button class="go2" data-ui="skip">${esc(tr('tank.course.skip'))}</button>` : ''
+    const demoNote = demo ? `<div class="sub">${esc(tr(`tank.course.demo_${demo}`))}</div>` : ''
+    // まだ行っていないことと進み具合 (距離・時間など) は青, 済まない理由は赤
+    const progress =
+      c.note &&
+      ['tank.note.not_yet', 'tank.note.moved', 'tank.note.track', 'tank.note.survive', 'tank.note.goal', 'tank.note.aim_err'].includes(
+        c.note.key,
+      )
+    html += `<div class="current"><div class="k">${esc(tr('tank.course.current'))}</div><div class="t">${esc(tr(`tank.task.${cur}`))}</div>
+      <button class="go" data-guide="${esc(cur)}">${esc(tr('tank.course.read'))}</button> ${demoBtn} ${skip}${demoNote}
+      ${c.note ? `<div class="note${progress ? ' progress' : ''}">${esc(tm(c.note))}</div>` : ''}</div>`
+  } else {
+    html += `<div class="current"><div class="t">${esc(tr('tank.course.all_done'))}</div></div>`
+  }
+  html += `<h3 style="margin-top:12px">${esc(tr('tank.course.list'))}</h3>`
+  for (const l of c.levels) {
+    const done = l.tasks.filter(t => t.done).length
+    html += `<div class="level"><b>${esc(tr(`tank.level.${l.id}.name`))}</b> <span>${esc(tr(`tank.level.${l.id}.desc`))}</span> <em>${done} / ${l.tasks.length}</em></div>`
+    for (const t of l.tasks) {
+      const cls = t.done ? 'ok' : t.id === cur ? 'now' : 'wait'
+      const mark = t.done ? '✓' : t.id === cur ? '▶' : ''
+      const guide = t.done || t.id === cur ? ` <button class="link" data-guide="${esc(t.id)}">${esc(tr('tank.course.guide'))}</button>` : ''
+      const tryIt = ` <button class="link" data-ui="trial ${esc(t.id)}" title="${esc(tr('tank.course.try_title'))}">${esc(tr('tank.course.try'))}</button>`
+      html += `<div class="row ${cls}"><i>${mark}</i><span>${esc(tr(`tank.task.${t.id}`))}</span>${guide}${tryIt}</div>`
+    }
+  }
+  setCourse(html)
+}
+
+// 知らせは変わってから 4 秒出す
+let lastMessage = '',
+  noticeUntil = 0
+function showNotice(s: State) {
+  const key = JSON.stringify(s.message)
+  if (s.message && key !== lastMessage) {
+    lastMessage = key
+    noticeUntil = performance.now() + 4000
+    $('notice').textContent = tm(s.message)
+  }
+  $('notice').classList.toggle('hide', !(s.message && performance.now() < noticeUntil))
+}
+
+// ---------------------------------------------------------------- 説明
+const guides = new Map<string, Promise<string | null>>()
+const fetchText = (path: string) =>
+  fetch(path, { cache: 'no-cache' })
+    .then(r => (r.ok ? r.text() : null))
+    .catch(() => null)
+function loadGuide(id: string): Promise<string | null> {
+  const lang = currentLang()
+  let p = guides.get(`${lang}/${id}`)
+  if (!p) {
+    p = fetchText(`guide/${lang}/${id}.md`).then(t => t ?? (lang === 'ja' ? null : fetchText(`guide/ja/${id}.md`)))
+    guides.set(`${lang}/${id}`, p)
+  }
+  return p
+}
+async function openGuide(id: string) {
+  const text = await loadGuide(id)
+  const lang = currentLang()
+  const label = tr('guide.translation')
+  // ターミナルに出る文 ({{msg:...}}) は英語の原文と訳にしてから描く
+  const md = text
+    ? expandMessages(text, {
+        original: (key, args) => tr(key, args, 'en'),
+        translated: lang === 'en' ? null : (key, args) => tr(key, args, lang),
+        label,
+      })
+    : null
+  const body = $('guidebody')
+  body.innerHTML = md ? renderGuide(md, { copy: tr('ui.copy'), translation: label }) : `<p>${esc(tr('tank.course.none_yet'))}</p>`
+  for (const b of body.querySelectorAll<HTMLButtonElement>('.code button')) {
+    b.onclick = () => {
+      void navigator.clipboard?.writeText(b.nextElementSibling?.textContent ?? '')
+      b.textContent = tr('ui.copied')
+    }
+  }
+  $('guide').classList.add('open')
+  body.scrollTop = 0
+  keys.clear()
+}
+function closeGuide() {
+  $('guide').classList.remove('open')
+}
+$('guideclose').onclick = closeGuide
+for (const b of document.querySelectorAll<HTMLElement>('#modes button[data-mode]'))
+  b.onclick = () => {
+    ui(`mode ${b.dataset.mode}`)
+    b.blur()
+  }
+document.addEventListener('click', e => {
+  const g = (e.target as HTMLElement).closest<HTMLElement>('[data-guide]')
+  if (g?.dataset.guide) void openGuide(g.dataset.guide)
+  // 試し・お手本・済みにする のボタンは, 書いてある操作をそのまま送る
+  const u = (e.target as HTMLElement).closest<HTMLElement>('[data-ui]')
+  if (u?.dataset.ui) {
+    ui(u.dataset.ui)
+    u.blur()
+  }
+})
+
 function updateHud(s: State) {
-  $('stageNo').textContent = tr('tank.hud.stage', { n: String(s.stage), total: String(s.stages) })
-  $('stageName').textContent = tr(`tank.stage.${s.stage}`)
+  const course = s.mode === 'course' && s.course
+  $('stageNo').textContent = course
+    ? tr('tank.course.level', { level: tr(`tank.level.${s.course?.level}.name`) })
+    : tr('tank.hud.stage', { n: String(s.stage), total: String(s.stages) })
+  $('stageName').textContent = course ? tr(`tank.task.${s.task}`) : tr(`tank.stage.${s.stage}`)
   $('lives').innerHTML = Array.from({ length: 3 }, (_, i) => `<span class="${i < s.lives ? '' : 'lost'}"></span>`).join('')
   $('enemies').textContent = tr('tank.hud.enemies', { n: String(s.enemies_left) })
   $('ammo').textContent = tr('tank.hud.ammo', {
@@ -485,6 +690,15 @@ function updateHud(s: State) {
     $('bannerK').textContent = k
     $('bannerT').textContent = t
     $('bannerS').textContent = sub
+  }
+  if (course) {
+    const line = $('stageNo').textContent ?? ''
+    if (s.phase === 'intro') show(line, tr(`tank.task.${s.task}`), '')
+    else if (s.phase === 'done') show(line, tr('tank.phase.done'), tr(`tank.task.${s.task}`))
+    else if (s.phase === 'cleared') show(line, tr('tank.phase.practice_cleared'), '', true)
+    else if (s.phase === 'dead') show(line, tr('tank.phase.practice_dead'), '', true)
+    else banner.classList.add('hide')
+    return
   }
   const stageLine = tr('tank.hud.stage', { n: String(s.stage), total: String(s.stages) })
   if (s.phase === 'intro') show(stageLine, tr(`tank.stage.${s.stage}`), tr('tank.phase.intro', { n: String(s.enemies_left) }))
@@ -533,7 +747,7 @@ function frame() {
     lastW = W
     resize()
   }
-  const m = mouseOnBoard()
+  const m = mouseOff() ? null : mouseOnBoard()
   const p = state?.tanks.find(t => t.kind === 'player')
   reticle.visible = !!m
   aimLine.visible = !!(m && p?.alive)
