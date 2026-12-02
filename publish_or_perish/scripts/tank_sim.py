@@ -9,6 +9,13 @@
 戦車は 1 発で壊れる. 弾は壁で跳ね返り (回数は戦車の種類で決まる), 跳ね返った自分の弾にも当たる. 弾同士は当たると両方消える.
 地雷は 10 秒たつか, 相手の戦車が近づくと爆発する. 爆発は半径 0.6 m の戦車・弾・干し草・地雷を壊す.
 敵を全部倒すとステージクリア. 5 面. 残機 3 (やられると同じ面を最初から).
+自分がやられたのと同じ瞬間に最後の敵も倒れたら, クリアにする (残機は減らない).
+
+モードは 2 つ. 画面の上の帯で切り替える.
+  自由に遊ぶ  5 面を順に遊ぶ.
+  練習        課題 (COURSE) を上から順に済ませる. 課題ごとに専用の盤 (PRACTICE) があり, 敵は弱い.
+              残機は減らず, やられると同じ盤をやり直す. 進み具合は ~/.publish_or_perish/tank_course.json.
+              段階は 手動 (キーとマウス) → CLI → 半自動 (走るのはキー, 砲塔と撃つのは自分のノード) → 自動 (全部自分のノード).
 
 自分のノードから使うもの
   /tank/cmd_vel      geometry_msgs/msg/Twist      受ける  走る速さ linear.x [m/s] (前が正, ±0.9) と回る速さ angular.z [rad/s] (左回りが正, ±3.0). 0.5 秒途切れると止まる
@@ -18,12 +25,14 @@
   /tank/enemies      geometry_msgs/msg/PoseArray  出す    残っている敵の位置と車体の向き
   /tank/bullets      geometry_msgs/msg/PoseArray  出す    飛んでいる弾の位置と進む向き (自分の弾も入る)
   /tank/status       std_msgs/msg/String          出す    面・残機・段階のまとめ (JSON)
+  /tank/goal         geometry_msgs/msg/Point      出す    旗の位置 [m] (旗のある練習の盤だけ)
   service (std_srvs/srv/Trigger. 結果は response の message に英語で返す. 文は訳の表 share/publish_or_perish/i18n/en.json)
     /tank/fire   砲塔の向きに弾を撃つ. 出ている弾は 5 発まで
     /tank/mine   今いる所に地雷を置く. 置けるのは 2 個まで
 
 画面とのやりとり (自分のノードからは使わない)
-  /tank/ui     std_msgs/msg/String  受ける  キーの操作 ("drive v w", "aim 角度", "fire", "mine", "reset", "stage 番号")
+  /tank/ui     std_msgs/msg/String  受ける  キーの操作 ("drive v w", "aim 角度", "fire", "mine", "reset", "stage 番号",
+                                           "mode free|course", "trial 課題|off", "skip", "demo semi|auto|stop")
   /tank/state  std_msgs/msg/String  出す    盤・戦車・弾・地雷の状態 (JSON). 文言はキーと値 (訳の表の tank.*) で送り, 画面が訳す
 キーの操作は /tank/ui で受けるので, 「キー」と「CLI (ros2 topic pub など)」と「自分のノード」を分けて数えられる.
 """
@@ -31,11 +40,13 @@ import json
 import math
 import os
 import random
+import signal
+import subprocess
 import time
 from collections import deque
 
 import rclpy
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import PackageNotFoundError, get_package_prefix, get_package_share_directory
 from geometry_msgs.msg import Point, Pose, PoseArray, Quaternion, Twist
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
@@ -102,8 +113,16 @@ ENEMY = {
     'ricochet': {'speed': 0.35, 'rate': 1.4, 'bullet': 1.7, 'bounces': 2, 'max_bullets': 1, 'cooldown': 2.0, 'mine_every': 0, 'error': 0.05},
     'miner': {'speed': 0.75, 'rate': 2.0, 'bullet': 1.6, 'bounces': 1, 'max_bullets': 1, 'cooldown': 2.5, 'mine_every': 5.0, 'error': 0.12},
     'fast': {'speed': 0.55, 'rate': 2.2, 'bullet': 3.2, 'bounces': 0, 'max_bullets': 2, 'cooldown': 1.2, 'mine_every': 0, 'error': 0.04},
+    # 練習用の弱い敵. passive は砲塔を動かさず撃たない
+    'dummy': {'speed': 0.0, 'rate': 0.0, 'bullet': 0.0, 'bounces': 0, 'max_bullets': 0, 'cooldown': 99.0, 'mine_every': 0, 'error': 0.0,
+              'passive': True},
+    'walker': {'speed': 0.35, 'rate': 0.0, 'bullet': 0.0, 'bounces': 0, 'max_bullets': 0, 'cooldown': 99.0, 'mine_every': 0, 'error': 0.0,
+               'passive': True},
+    'rookie': {'speed': 0.0, 'rate': 0.8, 'bullet': 1.0, 'bounces': 0, 'max_bullets': 1, 'cooldown': 3.0, 'mine_every': 0, 'error': 0.12},
+    'scout': {'speed': 0.3, 'rate': 0.8, 'bullet': 1.0, 'bounces': 0, 'max_bullets': 1, 'cooldown': 3.5, 'mine_every': 0, 'error': 0.15},
 }
-KIND_OF = {'A': 'turret', 'B': 'patrol', 'C': 'ricochet', 'D': 'miner', 'E': 'fast'}
+KIND_OF = {'A': 'turret', 'B': 'patrol', 'C': 'ricochet', 'D': 'miner', 'E': 'fast',
+           'T': 'dummy', 'W': 'walker', 'R': 'rookie', 'S': 'scout'}
 
 # ステージ. 上の行が奥 (y が大きい). # 石垣 / h 干し草 / P 自分 / A〜E 敵 (KIND_OF). 題は訳の表の tank.stage.<番号>
 STAGES = [
@@ -191,8 +210,56 @@ STAGES = [
 for _i, _s in enumerate(STAGES):
     assert len(_s) == ROWS and all(len(r) == COLS for r in _s), f'stage {_i + 1}'
 
-# 判定で「自分のノード」に数えないノード (画面の中継, ツール, このシミュレーター)
-TOOL_PREFIXES = ('tank_sim', 'rosbridge', 'rosapi', 'rviz', 'rqt', 'rosbag2', 'launch_ros_', 'transform_listener_impl', '_ros2cli_daemon')
+# 練習の課題. 段階ごとに順番に済ませる. 説明は web/public/guide/<言語>/<id>.md,
+# 段階の名前は訳の表の tank.level.<段階>, 課題の題は tank.task.<id>
+COURSE = [
+    ('manual', ['tm_move', 'tm_shoot', 'tm_bounce']),
+    ('cli', ['tc_pose', 'tc_turret', 'tc_fire']),
+    ('semi', ['ts_aim', 'ts_fire', 'ts_battle']),
+    ('auto', ['ta_dodge', 'ta_goal', 'ta_clear']),
+]
+LEVEL_OF = {t: lv for lv, tasks in COURSE for t in tasks}
+# 練習の盤 (課題ごと). 記号は STAGES と同じに, G (旗) を足した. 敵は T 的 / W 歩く的 / R 新兵 / S 斥候 (KIND_OF)
+# no_fire: この盤では撃てない (向けるだけ・よけるだけの課題)
+_EMPTY = ['#' * COLS] + ['#' + '.' * (COLS - 2) + '#' for _ in range(ROWS - 2)] + ['#' * COLS]
+
+
+def _put(rows, marks):
+    rows = [list(r) for r in rows]
+    for ch, c, r in marks:
+        rows[r][c] = ch
+    return [''.join(r) for r in rows]
+
+
+PRACTICE = {
+    'tm_move': {'map': _put(_EMPTY, [('P', 3, 6)])},
+    'tm_shoot': {'map': _put(_EMPTY, [('P', 3, 6), ('T', 12, 6)])},
+    'tm_bounce': {'map': _put(_EMPTY, [('P', 3, 6), ('T', 15, 6)] + [('#', 10, r) for r in range(3, 11)])},
+    'tc_pose': {'map': _put(_EMPTY, [('P', 3, 6)])},
+    'tc_turret': {'map': _put(_EMPTY, [('P', 9, 10), ('T', 9, 3)])},
+    'tc_fire': {'map': _put(_EMPTY, [('P', 2, 10), ('T', 13, 4)])},
+    'ts_aim': {'map': _put(_EMPTY, [('P', 3, 6), ('W', 15, 3), ('W', 16, 10)]), 'no_fire': True},
+    'ts_fire': {'map': _put(_EMPTY, [('P', 3, 6), ('T', 14, 3), ('T', 15, 10)])},
+    'ts_battle': {'map': _put(_EMPTY, [('P', 3, 6), ('R', 16, 6), ('S', 14, 2), ('h', 9, 9), ('h', 9, 10)])},
+    'ta_dodge': {'map': _put(_EMPTY, [('P', 3, 6), ('R', 17, 6)]), 'no_fire': True},
+    'ta_goal': {'map': _put(_EMPTY, [('P', 3, 10), ('G', 15, 2)])},
+    'ta_clear': {'map': _put(_EMPTY, [('P', 3, 6), ('R', 16, 3), ('S', 15, 10)])},
+}
+assert set(PRACTICE) == set(LEVEL_OF)
+MOVE_NEED = 2.0          # tm_move: キーで走る距離 [m]
+TRACK_NEED = 2.0         # ts_aim: 一番近い敵を向いている時間 [s]
+TRACK_TOL = 0.1          # ts_aim: 向いているとみなすずれ [rad]
+TURRET_TOL = 0.03        # tc_turret: 的を向いているとみなすずれ [rad]
+SURVIVE_NEED = 20.0      # ta_dodge: 生き残る時間 [s]
+GOAL_R = 0.3             # ta_goal: 旗に着いたとみなす距離 [m]
+COURSE_PATH = os.path.expanduser('~/.publish_or_perish/tank_course.json')
+# お手本: 種類 -> 解答例の実行ファイル
+DEMOS = {'semi': 'tank_semi', 'auto': 'tank_auto'}
+DEMO_LOG = os.path.expanduser('~/.publish_or_perish/demo.log')
+
+# 判定で「自分のノード」に数えないノード (画面の中継, ツール, このシミュレーター). demo_ はお手本 (画面から起動した解答例)
+TOOL_PREFIXES = ('tank_sim', 'rosbridge', 'rosapi', 'rviz', 'rqt', 'rosbag2', 'launch_ros_', 'transform_listener_impl', '_ros2cli_daemon',
+                 'demo_')
 SOURCES = ('keyboard', 'cli', 'player')   # 送り手の名前は訳の表の tank.src.<送り手>
 
 
@@ -250,6 +317,14 @@ class TankSim(Node):
         self.src_cache = {}
         self.run = {'drive': set(), 'turret': set(), 'fire': set()}
         self.last_action, self.last_ok = None, True
+        self.mode = 'free'        # free (自由に遊ぶ) / course (練習)
+        self.task = None          # 練習で今の盤の課題
+        self.course = self.load_json(COURSE_PATH)   # 済んだ課題の id -> 済んだ日時
+        self.trial = False        # 試し (課題を選んで始めた. 進み具合を保存しない)
+        self.demo = None          # 動かしているお手本 (subprocess.Popen)
+        self.demo_kind = ''
+        self.course_note = None   # 今の課題が済まない理由か, 進み具合 (msg の形)
+        self.cli_echo_t = 0.0     # /tank/pose の受け手を最後に調べた時刻
         self.load_stage(0)
 
         self.create_subscription(Twist, '/tank/cmd_vel', self.on_cmd, 10)
@@ -262,6 +337,7 @@ class TankSim(Node):
         self.enemies_pub = self.create_publisher(PoseArray, '/tank/enemies', 10)
         self.bullets_pub = self.create_publisher(PoseArray, '/tank/bullets', 10)
         self.status_pub = self.create_publisher(String, '/tank/status', 10)
+        self.goal_pub = self.create_publisher(Point, '/tank/goal', 10)
         self.state_pub = self.create_publisher(String, '/tank/state', 10)
         self.wall_t = time.monotonic()
         self.create_timer(DT, self.tick)
@@ -270,9 +346,20 @@ class TankSim(Node):
 
     # ------------------------------------------------------------ 盤
     def load_stage(self, n):
+        """自由に遊ぶの n 面 (0 から)."""
         self.stage = n
-        self.grid = [list(r) for r in STAGES[n]]
+        self.task = None
+        self.load_map(STAGES[n])
+
+    def load_practice(self, task):
+        """練習の課題 task の盤."""
+        self.task = task
+        self.load_map(PRACTICE[task]['map'])
+
+    def load_map(self, rows):
+        self.grid = [list(r) for r in rows]
         self.tanks = []
+        self.goal = None
         for r, row in enumerate(self.grid):
             for c, ch in enumerate(row):
                 if ch == 'P' or ch in KIND_OF:
@@ -281,7 +368,18 @@ class TankSim(Node):
                     # 自分は右 (敵の方), 敵は左を向いて始める
                     self.tanks.append(Tank(len(self.tanks), kind, x, y, 0.0 if ch == 'P' else math.pi))
                     self.grid[r][c] = '.'
+                elif ch == 'G':
+                    self.goal = cell_center(c, r)
+                    self.grid[r][c] = '.'
         self.player = next(t for t in self.tanks if t.kind == 'player')
+        self.had_enemies = len(self.tanks) > 1
+        # この盤での記録 (練習の判定に使う)
+        self.moved = 0.0          # 走った距離 [m]
+        self.track_t = 0.0        # 一番近い敵を向いていた時間 [s]
+        self.play_t = 0.0         # 遊んでいる (play の) 時間 [s]
+        self.kill_log = []        # 自分が倒した敵: {'kind', 'src' (撃った送り手), 'bounced' (跳ね返った弾か)}
+        self.cli_echo = False     # CLI が /tank/pose を受けた
+        self.run_demo = self.demo is not None   # この盤でお手本を動かした (数えない)
         self.bullets = []      # dict: x y vx vy bounces owner age
         self.mines = []        # dict: x y owner t trig
         self.blasts = []       # [x, y, 経過]
@@ -421,16 +519,31 @@ class TankSim(Node):
         elif w[0] == 'mine':
             self.do_action('/tank/mine', self.mine, 'keyboard')
         elif w[0] == 'reset':
-            if self.phase in ('gameover', 'complete'):
+            if self.mode == 'course':
+                self.load_practice(self.task)
+            elif self.phase in ('gameover', 'complete'):
                 self.lives, self.kills = LIVES, 0
                 self.load_stage(0)
             else:
                 self.load_stage(self.stage)
-        elif w[0] == 'stage' and len(w) == 2:
+        elif w[0] == 'stage' and len(w) == 2 and self.mode == 'free':
             n = int(w[1]) - 1
             if 0 <= n < len(STAGES):
                 self.lives, self.kills = LIVES, 0
                 self.load_stage(n)
+        elif w[0] == 'mode' and len(w) == 2 and w[1] in ('free', 'course'):
+            self.set_mode(w[1])
+        elif w[0] == 'trial' and len(w) == 2:
+            self.end_trial() if w[1] == 'off' else self.start_trial(w[1])
+        elif w[0] == 'skip':
+            self.skip_task()
+        elif w[0] == 'demo' and len(w) == 2:
+            if w[1] == 'stop':
+                self.stop_demo()
+                if self.mode == 'course':
+                    self.load_practice(self.task)
+            elif w[1] in DEMOS:
+                self.start_demo(w[1])
 
     def service(self, name, fn):
         def handle(_req, res):
@@ -443,15 +556,233 @@ class TankSim(Node):
         ok, m = fn(self.player)
         if ok and name == '/tank/fire':
             self.used('fire', src)
+            self.bullets[-1]['src'] = src   # fire は最後に弾を足す
+        if ok and name == '/tank/mine':
+            self.mines[-1]['src'] = src
         if src in SOURCES:
             m = msg('tank.by', text=m, src=msg(f'tank.src.{src}'))
         self.last_action, self.last_ok = m, ok
         return ok, m
 
+    # ------------------------------------------------------------ 練習の課題
+    def set_mode(self, mode):
+        self.stop_demo(quiet=True)
+        if mode == 'free':
+            if self.trial:
+                self.trial = False
+                self.course = self.load_json(COURSE_PATH)
+            self.mode = 'free'
+            self.lives, self.kills = LIVES, 0
+            self.load_stage(0)
+        else:
+            self.mode = 'course'
+            self.load_practice(self.current_task() or COURSE[-1][1][-1])
+
+    def course_tasks(self):
+        return [t for _, tasks in COURSE for t in tasks]
+
+    def current_task(self):
+        return next((t for t in self.course_tasks() if t not in self.course), None)
+
+    def sources_note(self, allowed, need=()):
+        """この盤の操作が allowed の送り手だけか. kind ごとの allowed (set). need の kind は 1 回は使っていること.
+        ダメなら理由 (msg の形), よければ None."""
+        for kind, ok in allowed.items():
+            other = self.run[kind] - ok
+            if other:
+                who = msg(f'tank.src.{sorted(other)[0]}')
+                want = msg(f'tank.src.{sorted(ok)[0]}') if ok else msg('tank.src.none')
+                return msg('tank.note.wrong_src', what=msg(f'tank.hud.run_{kind}'), want=want, who=who)
+        for kind in need:
+            if not self.run[kind]:
+                return msg('tank.note.not_yet', what=msg(f'tank.hud.run_{kind}'),
+                           want=msg(f'tank.src.{sorted(allowed[kind])[0]}'))
+        return None
+
+    def nearest_enemy(self):
+        p = self.player
+        live = [t for t in self.tanks if t.alive and t.kind != 'player']
+        return min(live, key=lambda t: math.hypot(t.x - p.x, t.y - p.y)) if live else None
+
+    def check_course(self):
+        task = self.task
+        if task is None or task in self.course:
+            return
+        p = self.player
+        keys, cli, node = {'keyboard'}, {'cli'}, {'player'}
+        dummies_down = all(not t.alive for t in self.tanks if t.kind != 'player')
+        need, note = False, None
+        if task == 'tm_move':
+            note = self.sources_note({'drive': keys}, ['drive'])
+            need = note is None and self.moved >= MOVE_NEED
+            if note is None and not need:
+                note = msg('tank.note.moved', d=f'{self.moved:.1f}', need=MOVE_NEED)
+        elif task == 'tm_shoot':
+            need = any(k['src'] == 'keyboard' for k in self.kill_log)
+            if not need and self.kill_log:
+                note = msg('tank.note.wrong_src', what=msg('tank.hud.run_fire'), want=msg('tank.src.keyboard'),
+                           who=msg(f'tank.src.{self.kill_log[0]["src"] or "none"}'))
+        elif task == 'tm_bounce':
+            need = any(k['src'] == 'keyboard' and k['bounced'] for k in self.kill_log)
+            if not need and self.kill_log:
+                note = msg('tank.note.no_bounce')
+        elif task == 'tc_pose':
+            now = time.monotonic()
+            if now - self.cli_echo_t > 0.5:
+                self.cli_echo_t = now
+                names = [e.node_name for e in self.get_subscriptions_info_by_topic('/tank/pose')]
+                self.cli_echo = any(n.startswith('_ros2cli_') and not n.startswith('_ros2cli_daemon') for n in names)
+            need = self.cli_echo
+        elif task == 'tc_turret':
+            target = next((t for t in self.tanks if t.kind == 'dummy'), None)
+            note = self.sources_note({'turret': cli}, ['turret'])
+            if note is None and target is not None:
+                err = abs(wrap(math.atan2(target.y - p.y, target.x - p.x) - p.turret))
+                need = err < TURRET_TOL
+                if not need:
+                    note = msg('tank.note.aim_err', err=f'{err:.2f}')
+        elif task == 'tc_fire':
+            note = self.sources_note({'turret': cli, 'fire': cli})
+            need = note is None and any(k['src'] == 'cli' for k in self.kill_log)
+        elif task == 'ts_aim':
+            note = self.sources_note({'turret': node}, ['turret'])
+            e = self.nearest_enemy()
+            if note is None and e is not None and p.alive:
+                if abs(wrap(math.atan2(e.y - p.y, e.x - p.x) - p.turret)) < TRACK_TOL:
+                    self.track_t += DT
+                need = self.track_t >= TRACK_NEED
+                if not need:
+                    note = msg('tank.note.track', t=f'{self.track_t:.1f}', need=TRACK_NEED)
+        elif task == 'ts_fire':
+            note = self.sources_note({'turret': node, 'fire': node}, ['fire'])
+            need = note is None and dummies_down and len(self.kill_log) == 2 and all(k['src'] == 'player' for k in self.kill_log)
+        elif task == 'ts_battle':
+            note = self.sources_note({'turret': node, 'fire': node}, ['fire'])
+            need = note is None and dummies_down and all(k['src'] == 'player' for k in self.kill_log)
+        elif task == 'ta_dodge':
+            note = self.sources_note({'drive': node, 'turret': node}, ['drive'])
+            if note is None and p.alive:
+                need = self.play_t >= SURVIVE_NEED
+                if not need:
+                    note = msg('tank.note.survive', t=f'{self.play_t:.0f}', need=f'{SURVIVE_NEED:.0f}')
+        elif task == 'ta_goal':
+            note = self.sources_note({'drive': node, 'turret': node}, ['drive'])
+            d = math.hypot(self.goal[0] - p.x, self.goal[1] - p.y)
+            need = note is None and d < GOAL_R
+            if note is None and not need:
+                note = msg('tank.note.goal', d=f'{d:.2f}')
+        elif task == 'ta_clear':
+            note = self.sources_note({'drive': node, 'turret': node, 'fire': node}, ['fire'])
+            need = note is None and dummies_down and all(k['src'] == 'player' for k in self.kill_log)
+        if self.run_demo:
+            need, note = False, msg('tank.note.demo')
+        self.course_note = note
+        if need:
+            self.course[task] = time.strftime('%Y-%m-%d %H:%M')
+            if not self.trial:
+                self.save_json(COURSE_PATH, self.course)
+            nxt = self.current_task()
+            self.message = msg('tank.notice.task_done', task=msg(f'tank.task.{task}')) if nxt else msg('tank.notice.all_done')
+            self.get_logger().info(render_en(self.message))
+            self.course_note = None
+            self.phase, self.phase_t = 'done', 0.0
+            self.bullets = []
+
+    def start_trial(self, task):
+        """練習の課題 task から始める. それより前の課題は済みにし, 進み具合は保存しない."""
+        ids = self.course_tasks()
+        if task not in ids:
+            return
+        self.stop_demo(quiet=True)
+        self.trial = True
+        self.course = {t: 'trial' for t in ids[:ids.index(task)]}
+        self.mode = 'course'
+        self.load_practice(task)
+        self.message = msg('tank.notice.trial', task=msg(f'tank.task.{task}'))
+
+    def end_trial(self):
+        self.stop_demo(quiet=True)
+        self.trial = False
+        self.course = self.load_json(COURSE_PATH)
+        self.load_practice(self.current_task() or COURSE[-1][1][-1])
+        self.message = msg('tank.notice.trial_end')
+
+    def skip_task(self):
+        task = self.current_task()
+        if not self.trial:
+            self.message = msg('tank.notice.skip_trial_only')
+        elif task:
+            self.course[task] = 'skip'
+            self.message = msg('tank.notice.task_done', task=msg(f'tank.task.{task}'))
+            self.load_practice(self.current_task() or task)
+
+    def start_demo(self, kind):
+        """お手本を動かす. 解答例は盤の最初から動く前提なので, 先に盤を読み直す. お手本の回は数えない."""
+        self.stop_demo(quiet=True)
+        try:
+            get_package_prefix('publish_or_perish_answers')
+        except PackageNotFoundError:
+            self.message = msg('tank.notice.demo_missing')
+            return
+        exe = DEMOS[kind]
+        cmd = ['ros2', 'run', 'publish_or_perish_answers', exe, '--ros-args', '-r', f'__node:=demo_{exe}']
+        os.makedirs(os.path.dirname(DEMO_LOG), exist_ok=True)
+        with open(DEMO_LOG, 'a') as out:
+            # 自分のプロセスグループにして, ros2 run の子までまとめて止められるようにする
+            self.demo = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        self.demo_kind = kind
+        if self.mode == 'course':
+            self.load_practice(self.task)
+        else:
+            self.load_stage(self.stage)
+        self.message = msg('tank.notice.demo_start', cmd=' '.join(cmd))
+        self.get_logger().info(render_en(self.message))
+
+    def stop_demo(self, quiet=False):
+        if self.demo is None:
+            return
+        p, self.demo = self.demo, None
+        try:
+            os.killpg(p.pid, signal.SIGINT)
+            p.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+        except ProcessLookupError:
+            pass
+        if not quiet:
+            self.message = msg('tank.notice.demo_stop')
+
+    def course_status(self):
+        levels = [{'id': lv, 'tasks': [{'id': t, 'done': t in self.course} for t in tasks]} for lv, tasks in COURSE]
+        return {'levels': levels, 'current': self.current_task(), 'task': self.task, 'level': LEVEL_OF.get(self.task),
+                'note': self.course_note, 'trial': self.trial, 'no_fire': self.no_fire()}
+
+    def load_json(self, path):
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def save_json(self, path, data):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+        except OSError as e:
+            self.get_logger().warning(f'{path}: {e}')
+
     # ------------------------------------------------------------ 撃つ・置く
+    def no_fire(self):
+        return self.mode == 'course' and PRACTICE[self.task].get('no_fire', False)
+
     def fire(self, tank):
         if self.phase != 'play' or not tank.alive:
             return False, msg('tank.not_now')
+        if tank.kind == 'player' and self.no_fire():
+            return False, msg('tank.fire_off')
         s = tank.spec
         mine = [b for b in self.bullets if b['owner'] == tank.id]
         if len(mine) >= s['max_bullets']:
@@ -470,6 +801,8 @@ class TankSim(Node):
     def mine(self, tank):
         if self.phase != 'play' or not tank.alive:
             return False, msg('tank.not_now')
+        if tank.kind == 'player' and self.no_fire():
+            return False, msg('tank.mine_off')
         limit = PLAYER['max_mines'] if tank.kind == 'player' else 1
         if sum(1 for m in self.mines if m['owner'] == tank.id) >= limit:
             return False, msg('tank.mine_full', max=limit)
@@ -495,13 +828,21 @@ class TankSim(Node):
         for b in self.blasts:
             b[2] += DT
         self.blasts = [b for b in self.blasts if b[2] < 0.6]
+        course = self.mode == 'course'
         if self.phase == 'intro':
             if self.phase_t >= INTRO_SEC:
                 self.phase, self.phase_t = 'play', 0.0
             return
+        if self.phase == 'done':
+            # 練習の課題が済んだ. 次の課題の盤へ (全部済んだら同じ盤のまま)
+            if self.phase_t >= CLEAR_SEC:
+                self.load_practice(self.current_task() or self.task)
+            return
         if self.phase == 'cleared':
             if self.phase_t >= CLEAR_SEC:
-                if self.stage + 1 < len(STAGES):
+                if course:
+                    self.load_practice(self.task)   # 課題が済まないまま敵がいなくなった. やり直す
+                elif self.stage + 1 < len(STAGES):
                     self.load_stage(self.stage + 1)
                 else:
                     self.phase, self.phase_t = 'complete', 0.0
@@ -509,21 +850,29 @@ class TankSim(Node):
         if self.phase == 'dead':
             self.step_world(control=False)
             if self.phase_t >= DEAD_SEC:
-                if self.lives > 0:
+                if course:
+                    self.load_practice(self.task)   # 練習は残機が減らない
+                elif self.lives > 0:
                     self.load_stage(self.stage)
                 else:
                     self.phase, self.phase_t = 'gameover', 0.0
             return
         if self.phase != 'play':
             return
+        self.play_t += DT
         self.step_world(control=True)
+        if course:
+            self.check_course()
         if self.phase == 'play':
-            if not self.player.alive:
-                self.lives -= 1
-                self.phase, self.phase_t = 'dead', 0.0
-            elif all(not t.alive for t in self.tanks if t.kind != 'player'):
+            enemies_down = self.had_enemies and all(not t.alive for t in self.tanks if t.kind != 'player')
+            if enemies_down:
+                # 自分がやられたのと同じ瞬間に最後の敵も倒れたら, クリアにする
                 self.phase, self.phase_t = 'cleared', 0.0
                 self.bullets = []
+            elif not self.player.alive:
+                if not course:
+                    self.lives -= 1
+                self.phase, self.phase_t = 'dead', 0.0
 
     def step_world(self, control):
         p = self.player
@@ -533,8 +882,10 @@ class TankSim(Node):
             now = time.monotonic()
             v, w = self.ui_cmd if now - self.ui_time < UI_TIMEOUT else self.cmd if now - self.cmd_time < CMD_TIMEOUT else (0.0, 0.0)
             p.yaw = wrap(p.yaw + w * DT)
+            x0, y0 = p.x, p.y
             p.x += v * math.cos(p.yaw) * DT
             p.y += v * math.sin(p.yaw) * DT
+            self.moved += math.hypot(p.x - x0, p.y - y0)
             p.turret = approach(p.turret, p.turret_target, TURRET_RATE * DT)
         if control:
             for t in self.tanks:
@@ -601,6 +952,7 @@ class TankSim(Node):
                 if b['bounces'] < 0:
                     b['dead'] = True
                     break
+                b['bounced'] = True
                 if nx:
                     dx = -dx
                 if ny:
@@ -614,7 +966,7 @@ class TankSim(Node):
                 if t.alive and math.hypot(t.x - b['x'], t.y - b['y']) < TANK_R + BULLET_R:
                     if t.id == b['owner'] and b['age'] < SAFE_AFTER_FIRE:
                         continue
-                    self.destroy(t)
+                    self.destroy(t, b)
                     b['dead'] = True
                     break
             for m in self.mines:
@@ -646,16 +998,16 @@ class TankSim(Node):
             if m not in self.mines:
                 continue
             self.mines.remove(m)
-            self.explode(m['x'], m['y'])
+            self.explode(m['x'], m['y'], m)
             for o in self.mines:   # 近くの地雷も続けて爆発する
                 if math.hypot(o['x'] - m['x'], o['y'] - m['y']) < BLAST_R and o not in boom:
                     boom.append(o)
 
-    def explode(self, x, y):
+    def explode(self, x, y, mine=None):
         self.blasts.append([x, y, 0.0])
         for t in self.tanks:
             if t.alive and math.hypot(t.x - x, t.y - y) < BLAST_R + TANK_R * 0.5:
-                self.destroy(t)
+                self.destroy(t, mine)
         for b in self.bullets:
             if math.hypot(b['x'] - x, b['y'] - y) < BLAST_R:
                 b['dead'] = True
@@ -671,13 +1023,16 @@ class TankSim(Node):
         if changed:
             self.map_v += 1
 
-    def destroy(self, t):
+    def destroy(self, t, by=None):
+        """t を壊す. by は当たった弾か爆発した地雷 (dict). 自分の弾・地雷で敵を倒したら kill_log に残す."""
         if not t.alive:
             return
         t.alive = False
         self.blasts.append([t.x, t.y, 0.0])
         if t.kind != 'player':
             self.kills += 1
+            if by is not None and by.get('owner') == self.player.id:
+                self.kill_log.append({'kind': t.kind, 'src': by.get('src', ''), 'bounced': by.get('bounced', False)})
 
     # ------------------------------------------------------------ 敵
     def clear_line(self, ax, ay, bx, by):
@@ -707,6 +1062,11 @@ class TankSim(Node):
     def enemy_step(self, t):
         s = t.spec
         p = self.player
+        if s.get('passive'):
+            # 練習の的: 撃たない. 歩く的は動きだけ (下の「動き」)
+            if s['speed'] > 0:
+                self.enemy_move(t)
+            return
         allies = [o for o in self.tanks if o.alive and o is not t and o.kind != 'player']
         # 砲塔: 見えていれば狙う. 見えなければ跳ね返りで届く向きを探す. それも無ければ首を振る
         t.search_t -= DT
@@ -742,6 +1102,10 @@ class TankSim(Node):
                     t.wait = 0.0
         if s['speed'] == 0:
             return
+        self.enemy_move(t)
+
+    def enemy_move(self, t):
+        s = t.spec
         # 動き: 弾が来ていれば横へよける. そうでなければ近くのマスへ順に歩く
         dodge = self.incoming(t)
         if dodge is not None:
@@ -836,10 +1200,13 @@ class TankSim(Node):
         ba.poses = [pose(b['x'], b['y'], math.atan2(b['vy'], b['vx'])) for b in self.bullets]
         self.bullets_pub.publish(ba)
         enemies_left = sum(1 for t in self.tanks if t.alive and t.kind != 'player')
-        status = {'stage': self.stage + 1, 'stages': len(STAGES), 'phase': self.phase, 'lives': self.lives, 'kills': self.kills,
+        status = {'mode': self.mode, 'task': self.task,
+                  'stage': self.stage + 1, 'stages': len(STAGES), 'phase': self.phase, 'lives': self.lives, 'kills': self.kills,
                   'enemies_left': enemies_left,
                   'bullets_out': sum(1 for b in self.bullets if b['owner'] == p.id), 'mines_out': sum(1 for m in self.mines if m['owner'] == p.id)}
         self.status_pub.publish(String(data=json.dumps(status)))
+        if self.goal is not None:
+            self.goal_pub.publish(Point(x=float(self.goal[0]), y=float(self.goal[1]), z=0.0))
         r3 = lambda v: round(float(v), 3)
         state = {
             't': r3(self.t), **status, 'phase_t': r3(self.phase_t),
@@ -852,6 +1219,9 @@ class TankSim(Node):
             'run': {k: sorted(v) for k, v in self.run.items()},
             'action': self.last_action, 'action_ok': self.last_ok,
             'limits': {'bullets': PLAYER['max_bullets'], 'mines': PLAYER['max_mines']},
+            'goal': [r3(v) for v in self.goal] if self.goal else None,
+            'course': self.course_status() if self.mode == 'course' else None,
+            'message': self.message, 'demo': self.demo_kind if self.demo is not None else None,
         }
         self.state_pub.publish(String(data=json.dumps(state, separators=(',', ':'), ensure_ascii=False)))
 
@@ -863,6 +1233,7 @@ def main():
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    node.stop_demo(quiet=True)
     rclpy.try_shutdown()
 
 

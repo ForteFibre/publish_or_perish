@@ -177,7 +177,8 @@
     "src": {
       "keyboard": "keys",
       "cli": "CLI",
-      "player": "your node"
+      "player": "your node",
+      "none": "nothing"
     },
     "not_now": "Not now (only while a stage is being played).",
     "fire_full": "{{max}} shells are already in the air.",
@@ -217,6 +218,22 @@
       "fast": {
         "name": "Rapid",
         "desc": "No bounce, but shells twice as fast, 2 at a time"
+      },
+      "dummy": {
+        "name": "Target",
+        "desc": "Does not move or shoot"
+      },
+      "walker": {
+        "name": "Walking target",
+        "desc": "Walks slowly. Does not shoot"
+      },
+      "rookie": {
+        "name": "Rookie",
+        "desc": "Does not move. Sometimes fires a slow shell (no bounce)"
+      },
+      "scout": {
+        "name": "Scout",
+        "desc": "Moves slowly. Sometimes fires a slow shell (no bounce)"
       }
     },
     "hud": {
@@ -252,7 +269,93 @@
       "cleared": "Cleared",
       "dead": "Destroyed. {{lives}} lives left",
       "gameover": "Game over. Press R to start from stage 1",
-      "complete": "All {{total}} stages cleared. {{kills}} enemies destroyed. Press R to start from stage 1"
+      "complete": "All {{total}} stages cleared. {{kills}} enemies destroyed. Press R to start from stage 1",
+      "practice_dead": "Destroyed. Same board again.",
+      "practice_cleared": "No enemies left. Same board again.",
+      "done": "Done",
+      "practice": "Practice"
+    },
+    "fire_off": "You cannot fire on this board (this task is only aiming or dodging).",
+    "mine_off": "You cannot place mines on this board.",
+    "mode": {
+      "intro": "Start here",
+      "free": "Free play",
+      "course": "Practice"
+    },
+    "level": {
+      "manual": {
+        "name": "Manual",
+        "desc": "Drive with the keys and the mouse"
+      },
+      "cli": {
+        "name": "CLI",
+        "desc": "Drive with ros2 commands"
+      },
+      "semi": {
+        "name": "Semi-auto",
+        "desc": "Keys drive. Your node aims and fires"
+      },
+      "auto": {
+        "name": "Auto",
+        "desc": "Your node does everything"
+      }
+    },
+    "task": {
+      "tm_move": "Drive 2 m with the keys",
+      "tm_shoot": "Aim with the mouse and hit the target",
+      "tm_bounce": "Hit the target with a shell that bounced off a wall",
+      "tc_pose": "Watch your position with ros2 topic echo",
+      "tc_turret": "Point the turret at the target with ros2 topic pub",
+      "tc_fire": "Work out the angle and fire with ros2 service call",
+      "ts_aim": "Your node points the turret at the nearest enemy",
+      "ts_fire": "Your node aims and fires (2 targets)",
+      "ts_battle": "Semi-auto: beat 2 enemies that shoot back",
+      "ta_dodge": "Your node drives and keeps dodging for 20 s",
+      "ta_goal": "Your node drives to the flag",
+      "ta_clear": "Fully automatic: beat 2 enemies"
+    },
+    "note": {
+      "wrong_src": "Do the {{what}} with {{want}} ({{who}} was also used on this board). Press R to restart the board.",
+      "not_yet": "The {{what}} has not been done with {{want}} yet.",
+      "moved": "Distance driven: {{d}} / {{need}} m",
+      "no_bounce": "That hit went straight. Hit with a shell that bounced off a wall once. Press R to restart the board.",
+      "aim_err": "Turret is {{err}} rad off the target (less than 0.03 rad passes).",
+      "track": "Time spent facing the nearest enemy: {{t}} / {{need}} s",
+      "survive": "Time survived: {{t}} / {{need}} s",
+      "goal": "{{d}} m to the flag",
+      "demo": "A board where the demo ran does not count. Stopping the demo restarts the board."
+    },
+    "notice": {
+      "task_done": "Done: {{task}}",
+      "all_done": "All practice tasks are done. Try the 5 stages in Free play.",
+      "trial": "Trial: starting from \"{{task}}\" (progress is not saved).",
+      "trial_end": "Trial ended. Back to the saved progress.",
+      "skip_trial_only": "Marking a task done only works during a trial.",
+      "demo_missing": "The demo package (publish_or_perish_answers) was not found.",
+      "demo_start": "Started the demo: {{cmd}}",
+      "demo_stop": "Stopped the demo."
+    },
+    "course": {
+      "current": "Current task",
+      "read": "Read the guide",
+      "demo": "Watch the demo",
+      "demo_stop": "Stop the demo",
+      "skip": "Mark done",
+      "trial": "Trial (progress is not saved)",
+      "trial_back": "Back to saved progress",
+      "try": "Try",
+      "try_title": "Try from this task (progress is not saved)",
+      "guide": "Guide",
+      "all_done": "All done. Try the 5 stages in Free play (top).",
+      "list": "Practice tasks",
+      "demo_semi": "Demo: tank_semi aims and fires. You drive with the keys. Demo boards do not count.",
+      "demo_auto": "Demo: tank_auto does everything. Demo boards do not count.",
+      "mouse_off": "In this level the mouse does not turn the turret (clicking does not fire).",
+      "level": "Practice: {{level}}",
+      "guide_bar": "Guide (Esc to close. The keys do not drive the tank while it is open.)",
+      "close": "Close",
+      "none_yet": "There is no guide for this task yet.",
+      "goal": "Flag"
     }
   }
 }

@@ -30,7 +30,14 @@ target_link_libraries(match_semi rclcpp::rclcpp ${std_msgs_TARGETS} ${std_srvs_T
 add_executable(match_auto src/match_auto.cpp)
 target_link_libraries(match_auto rclcpp::rclcpp ${geometry_msgs_TARGETS} ${std_msgs_TARGETS} ${std_srvs_TARGETS})
 
-install(TARGETS stage4_patrol stage5_farmer semi_farmer match_semi match_auto DESTINATION lib/${PROJECT_NAME})
+# 戦車ゲームの練習のお手本 (半自動・自動)
+add_executable(tank_semi src/tank_semi.cpp)
+target_link_libraries(tank_semi rclcpp::rclcpp ${geometry_msgs_TARGETS} ${std_msgs_TARGETS} ${std_srvs_TARGETS})
+
+add_executable(tank_auto src/tank_auto.cpp)
+target_link_libraries(tank_auto rclcpp::rclcpp ${geometry_msgs_TARGETS} ${std_msgs_TARGETS} ${std_srvs_TARGETS})
+
+install(TARGETS stage4_patrol stage5_farmer semi_farmer match_semi match_auto tank_semi tank_auto DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 ament_package()
