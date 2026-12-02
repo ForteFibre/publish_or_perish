@@ -298,7 +298,8 @@ addEventListener('resize', resize)
 resize()
 
 // ---------------------------------------------------------------- キーの操作
-// 台車は機体の向きで動かす: W 前 / S 後 / A 左 / D 右 / Q 左回り / E 右回り. Shift で速く
+// 台車は機体の向きで動かす: W 前 / S 後 / A 左 / D 右 / Q 左回り / E 右回り. Shift で速く.
+// C で微速に切り替える (爪で挟むときに ±8 mm まで寄せるため. Ctrl は Ctrl+W がタブを閉じるので使わない)
 const KEYS: Record<string, Vec3> = {
   KeyW: [1, 0, 0],
   KeyS: [-1, 0, 0],
@@ -340,6 +341,7 @@ const ONCE: Record<string, string> = {
 }
 const held = new Set<string>()
 let fast = false,
+  slow = false,
   follow = false,
   sending = false,
   mode: Mode = 'free'
@@ -356,6 +358,11 @@ addEventListener('keydown', e => {
     e.preventDefault()
   }
   if (e.code === 'KeyF') follow = !follow
+  if (e.code === 'KeyC' && !e.repeat) {
+    slow = !slow
+    const st = document.getElementById('slow')
+    if (st) st.textContent = slow ? '微速 (C で戻す): 走る 0.05 m/s・回る 0.2 rad/s・アームとリフトは 1/4' : ''
+  }
   if (e.code === THROW_KEY && !e.repeat) ui(`thrower ${THROW_ANGLE}`)
   const once = ONCE[e.code]
   if (once && !e.repeat) {
@@ -374,7 +381,7 @@ setInterval(() => {
     const a = ARM_KEYS[k]
     if (!a) continue
     const [joint, speed] = a
-    armTarget[joint] = Math.max(0, Math.min(ARM_MAX[joint], armTarget[joint] + speed * 0.05))
+    armTarget[joint] = Math.max(0, Math.min(ARM_MAX[joint], armTarget[joint] + speed * (slow ? 0.25 : 1) * 0.05))
     ui(`arm ${joint} ${armTarget[joint].toFixed(3)}`)
   }
 }, 50)
@@ -388,8 +395,8 @@ setInterval(() => {
     })
   if (!drive.length && !sending) return
   sending = drive.length > 0
-  const lin = fast ? 1.5 : 0.6,
-    ang = fast ? 2.5 : 1.2
+  const lin = slow ? 0.05 : fast ? 1.5 : 0.6,
+    ang = slow ? 0.2 : fast ? 2.5 : 1.2
   ui(`drive ${(v[0] * lin).toFixed(2)} ${(v[1] * lin).toFixed(2)} ${(v[2] * ang).toFixed(2)}`)
 }, 50)
 

@@ -109,6 +109,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 body:not([data-mode="match"]) #drive tr.m { display: none; }
 #drive #action { margin: 4px 0; padding: 4px 6px; border-radius: 6px; }
 #drive #action:empty { display: none; }
+#drive #slow:not(:empty) { margin: 4px 0; padding: 4px 6px; border-radius: 6px; background: #fff6dc; color: #8a5600; font-weight: 700; }
 #drive #action.ok { background: #e3f4dc; color: #2d6a1f; }
 #drive #action.ng { background: #fbe3df; color: #9a2a1d; }
 </style>
@@ -136,6 +137,7 @@ body:not([data-mode="match"]) #drive tr.m { display: none; }
   <table>
     <tr><td><kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd></td><td>前・後・左・右 (横に動く)</td></tr>
     <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>左回り・右回り (<kbd>Shift</kbd> で速く)</td></tr>
+    <tr><td><kbd>C</kbd></td><td>微速に切り替える (挟む前の位置合わせ用)</td></tr>
     <tr><td><kbd>I</kbd> <kbd>K</kbd></td><td>アームを伸ばす・縮める</td></tr>
     <tr><td><kbd>U</kbd> <kbd>J</kbd></td><td>リフトを上げる・下げる</td></tr>
     <tr><td><kbd>G</kbd> <kbd>H</kbd></td><td>爪を全部閉じる・全部開ける (6 か所. 胴を挟む)</td></tr>
@@ -148,7 +150,7 @@ body:not([data-mode="match"]) #drive tr.m { display: none; }
     <tr class="m"><td><kbd>Enter</kbd> <kbd>Y</kbd></td><td>試合を始める・リトライ</td></tr>
     <tr><td><kbd>F</kbd></td><td>カメラがロボットについていく</td></tr>
   </table>
-  <div class="st"><div id="pose">-</div><div id="arm">-</div><div id="action"></div><div id="conn">シミュレーターにつないでいる</div></div>
+  <div class="st"><div id="pose">-</div><div id="arm">-</div><div id="slow"></div><div id="action"></div><div id="conn">シミュレーターにつないでいる</div></div>
 </div>
 <div id="guide"><div class="bar"><span>説明 (Esc で閉じる。読んでいる間はキーでロボットは動かない)</span><button id="guideclose">閉じる</button></div><div id="guidebody"></div></div>
 <div id="banner" class="card hide"></div>
