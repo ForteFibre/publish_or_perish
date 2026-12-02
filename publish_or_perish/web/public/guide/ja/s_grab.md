@@ -1,46 +1,75 @@
-# ボタン 1 で、自分のノードがボトルをつかむ
+# ボタン 2 で、自分のノードがボトルをつかむ
 
 ## やること
 
-前の課題の `semi_node` を書き足す。ボタン 1 を押したら、`semi_node` が次の 3 つを **順に** する。
+前の課題の `semi_node` を書き足す。
 
-1. アームを縮め (0)、リフトを下ろす (0)。**下りきるまで待つ**
-2. service `/robot/grab` を呼ぶ。**返事が来るまで待つ**
-3. リフトを 0.12 m に上げる
+- ボタン 1 (構える) を、次の順に **段に分けて** する動きに書き直す: 爪を全部開ける → アームを 0.15 m にする (**着くまで待つ**) → リフトを 0.05 m に下ろす。前の課題では lift と extend を同時に送ったが、2 往復目からは置いたあとのアームが 0.46 m に伸びている。先に下ろすと、ハンドがボトルの上に乗って押し倒す。
+- ボタン 2 を押したら、`semi_node` が次の 4 つを **順に** する。
+  1. 爪を全部閉じる
+  2. **0.5 秒待つ** (爪が閉じきって、ボトルを挟むまで)
+  3. リフトを 0.30 m に上げる。**上がりきるまで待つ**
+  4. アームを 0 に縮める (運ぶ形。途中まで伸びたまま、はしごの前を縦に走ると、ハンドが雑草ボトルの上を通って当たる)
 
-台車はキーで桜ゾーンの前まで動かしておく (位置は手動の「桜ボトルをつかむ」と同じ)。G キーは使わない。
+台車はキーで動かす。1 で構えてから、手動の「桜ボトルをつかむ」と同じ位置へ寄せ、画面の左上の「爪」が緑 5 つになったら 2 を押す。G キーは使わない。
 
 ## 説明
 
+### 6 つの数を 1 つのメッセージで送る: Float64MultiArray
+
+`/robot/hand/grip` の型は `std_msgs/msg/Float64MultiArray`。小数をいくつも並べて送るメッセージで、中身は `data` (小数の並び) を使う。C++ では `data` は `std::vector<double>` (長さを変えられる配列) になっている。
+
+並びは 6 つで、順に 前の列の 左・中・右、奥の列の 左・中・右 (画面の「爪」の 1〜6)。0 が開く、1 が閉じる。
+
+課題とは別の例: 左の列の 2 か所 (1 番と 4 番) だけ閉じて、ほかは開ける。
+
+```cpp
+#include <std_msgs/msg/float64_multi_array.hpp>
+```
+
+```cpp
+std_msgs::msg::Float64MultiArray m;
+m.data = {1.0, 0.0, 0.0, 1.0, 0.0, 0.0};   // 1 番〜6 番
+grip_pub_->publish(m);
+```
+
+| 書き方 | 意味 |
+|---|---|
+| `m.data = {…};` | 並びを丸ごと入れる。数は 6 つ (違うと、シミュレーターは受け取らずに警告を出す) |
+| `m.data.assign(6, 1.0);` | 「1.0 を 6 つ」を入れる |
+| `m.data[2] = 0.0;` | 3 番 (0 から数えて 2 番目) だけ変える |
+
 ### 1 つずつ順にやる: 段の番号とタイマー
 
-「下ろす → 待つ → つかむ → 待つ → 上げる」のように順にやるとき、マイコンなら `delay()` で待つが、ROS のノードでは使わない (待っている間は spin が止まり、メッセージも受け取れない)。
+「閉じる → 待つ → 上げる → 待つ」のように順にやるとき、マイコンなら `delay()` で待つが、ROS のノードでは使わない (待っている間は spin が止まり、メッセージも受け取れない)。
 
 代わりに、**今どの段にいるか** を整数のメンバ変数に入れておき、短い間隔 (50 ms) のタイマーで「今の段が終わったか」を見て、終わったら次の段へ進める。
 
-課題とは別の例: ボタン 4 を押すと、アームを 0.2 m 伸ばし、伸びきったら縮める。
+課題とは別の例: ボタン 9 (仮の番号) を押すと、リフトを 0.2 m に上げ、上がりきったら 1 秒待って、0 に下ろす。
 
 ```cpp
 // メンバ変数
-int step_ = 0;          // 0: 何もしていない, 1: 伸ばしている, 2: 縮めている
-double extend_now_ = 0; // /robot/arm/extend_now で受け取った今の伸び
+int step_ = 0;            // 0: 何もしていない, 1: 上げている, 2: 待っている
+double lift_now_ = 0;     // /robot/arm/lift_now で受け取った今の高さ
+rclcpp::Time start_;      // 段に入った時刻
 ```
 
 ```cpp
 void on_button(const std_msgs::msg::Int32 & m)
 {
-  if (m.data == 4 && step_ == 0) {
-    send_extend(0.2);
+  if (m.data == 9 && step_ == 0) {
+    send_lift(0.2);
     step_ = 1;
   }
 }
 
 void on_timer()   // 50 ms ごと
 {
-  if (step_ == 1 && std::abs(extend_now_ - 0.2) < 0.005) {   // 伸びきった (目標との差が 5 mm 以内)
-    send_extend(0.0);
+  if (step_ == 1 && std::abs(lift_now_ - 0.2) < 0.005) {   // 上がりきった (目標との差が 5 mm 以内)
+    start_ = now();
     step_ = 2;
-  } else if (step_ == 2 && extend_now_ < 0.005) {             // 縮みきった
+  } else if (step_ == 2 && (now() - start_).seconds() > 1.0) {   // 1 秒たった
+    send_lift(0.0);
     step_ = 0;
   }
 }
@@ -51,49 +80,45 @@ void on_timer()   // 50 ms ごと
 | `step_` | 今の段。ボタンで 1 にして、タイマーの中で 1 → 2 → 0 と進める |
 | `step_ == 0` の確認 | 動いている途中にもう一度押されても、最初からやり直さない |
 | `std::abs(a - b) < 0.005` | a と b の差が 5 mm 以内。小数は `==` で比べるとほぼ一致しない (0.19999… になる) ので、差で比べる。`#include <cmath>` が要る |
-| `extend_now_` | `/robot/arm/extend_now` (Float64) を受け取る Subscriber の中で入れておく |
+| `now()` | 今の時刻。`(now() - start_).seconds()` が、`start_` から経った秒数 |
+| `lift_now_` | `/robot/arm/lift_now` (Float64) を受け取る Subscriber の中で入れておく |
 
-`send_extend(x)` は、`/robot/arm/extend` に `x` を送る関数を自分で作ったもの。
-
-### service を呼んで返事を待つ
-
-service の呼び方は農場 (ステージ 6「乾いたマスに水をやる」) と同じ。`async_send_request` は返事を待たずにすぐ戻り、返事が来たら 2 つ目の関数が呼ばれる。なので「返事を待っている」をメンバ変数 (`bool`) で覚えておき、返事の関数の中で `false` に戻す。タイマーは、それが `false` になったら次の段へ進める。
+`send_lift(x)` は、`/robot/arm/lift` に `x` を送る関数を自分で作ったもの。
 
 ## 手順
 
-1. `semi_node` に Subscriber を足す: `/robot/arm/lift_now` と `/robot/arm/extend_now` (Float64) を受けてメンバ変数に入れる。
-2. Publisher を足す: `/robot/arm/extend` (Float64)。
-3. Client を足す: `/robot/grab` (`std_srvs::srv::Trigger`)。package.xml に `<depend>std_srvs</depend>` (農場で足してあれば不要)。
-4. メンバ変数 `step_` と、50 ms のタイマーを足す。
-5. ボタン 1 を受けたら: extend 0 と lift 0 を送り、`step_ = 1`。
+1. `semi_node` に Publisher を足す: `/robot/hand/grip` (Float64MultiArray)。
+2. Subscriber を足す: `/robot/arm/lift_now` と `/robot/arm/extend_now` (Float64) を受けてメンバ変数に入れる。
+3. メンバ変数 `step_` `start_` と、50 ms のタイマーを足す。
+4. ボタン 1 を受けたら (動いている途中でなければ): 爪を全部 0 (開く) にして送り、extend 0.15 を送って `step_ = 1`。タイマーの中で、`step_ == 1` で extend_now が 0.15 に着いたら、lift 0.05 を送って `step_ = 0`。
+5. ボタン 2 を受けたら (動いている途中でなければ): 爪を全部 1 にして送り、`start_ = now();`、`step_ = 2`。
 6. タイマーの中:
-   - `step_ == 1` で、lift_now と extend_now が 0 に着いたら: `/robot/grab` を呼び、`step_ = 2`
-   - `step_ == 2` で、返事が来たら: lift 0.12 を送り、`step_ = 3`
-   - `step_ == 3` で、lift_now が 0.12 に着いたら: `step_ = 0`
-7. ビルドして起動し、キーで台車を桜ゾーンの前 (x -2.78, y 1.475, 向き 180°) に置いて、1 を押す。「3 本つかんだ [自分のノード]」と出れば済み。
+   - `step_ == 2` で、0.5 秒たったら: lift 0.30 を送り、`step_ = 3`
+   - `step_ == 3` で、lift_now が 0.30 に着いたら: extend 0 を送り、`step_ = 0`
+7. ビルドして起動する。R で最初の位置に戻し、キーで (-2.70, 1.462、向き 180°) へ行く (手動の「桜ボトルをつかむ」の手順 2〜3)。
+8. 1 を押して構える。C で微速にして W で前へ進み、「爪」が緑 5 つになったら止める。
+9. 2 を押す。「持ち上げた … (持っているのは 5 本)」と出れば済み。
 
 ## ヒント
 
-<details><summary>ヒント 1: 返事を待つところ</summary>
+<details><summary>ヒント 1: 爪を全部同じにする関数</summary>
 
 ```cpp
-waiting_ = true;
-grab_->async_send_request(
-  std::make_shared<std_srvs::srv::Trigger::Request>(),
-  [this](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture f) {
-    RCLCPP_INFO(get_logger(), "%s", f.get()->message.c_str());
-    waiting_ = false;
-  });
-step_ = 2;
+void send_grip(double v)
+{
+  std_msgs::msg::Float64MultiArray m;
+  m.data.assign(6, v);
+  grip_pub_->publish(m);
+}
 ```
 
-タイマーの中は `if (step_ == 2 && !waiting_) { ... }`。
+ボタン 1 では `send_grip(0.0)`、ボタン 2 では `send_grip(1.0)`。
 
 </details>
 
 <details><summary>ヒント 2: いつまでも着かないとき</summary>
 
-リフトが 0 まで下がらない (何かの理由で止まる) と、`step_ == 1` から進まなくなる。段に入った時刻を覚えておき、3 秒たったら次へ進める、と書いておくと止まらない。時刻は `now()` で取れる。`(now() - start_).seconds()` が経った秒数。
+リフトが 0.30 まで上がらない (何かに当たって止まる) と、`step_ == 3` から進まなくなる。段に入った時刻を `start_` に入れておき、3 秒たったら次へ進める、と書いておくと止まらない。
 
 </details>
 
@@ -101,7 +126,7 @@ step_ = 2;
 
 ## うまくいかないとき
 
-- **{{msg:match.grab.none|front=-0.05,back=0.07,side=0.11}} と出る:** つかむ処理は動いている。台車の位置がずれている (手動の「桜ボトルをつかむ」の位置の表を見る)。
-- **{{msg:match.grab.lift_high|lift=0.12,max=0.03}} と出る:** 下りきる前に grab を呼んでいる。`lift_now` が 0.03 より小さくなってから呼ぶ。
-- **1 を押しても何も起きない:** `step_` が 0 に戻っていない (前の動きの途中のまま)。`RCLCPP_INFO` で `step_` を表示して、どこで止まっているかを見る。
-- **済まない:** G キーで先につかむと、この回の機構に「キー」が入る。R で戻してやり直す。
+- **2 を押しても「持ち上げた」と出ない:** 爪が緑の場所しか挟めない。緑が 5 つになってから押す。リフトが 0.12 m より高いと緑にならない (1 で構えたか見る)。
+- **シミュレーターを起動したターミナルに {{msg:match.grip.bad|n=3,want=6}} と出る (英語で出る):** `data` の数が 6 でない。
+- **2 を押しても何も起きない:** `step_` が 0 に戻っていない (前の動きの途中のまま)。`RCLCPP_INFO` で `step_` を表示して、どこで止まっているかを見る。
+- **済まない:** G キーで先に閉じると、この回の機構に「キー」が入る。R で戻してやり直す。

@@ -75,8 +75,38 @@ type MatchState = {
   t: number
   bodies: Record<string, [number, number, number, number, number, number, number]>
   /** action は最後の操作の結果 (キーと値. 訳の表の match.*), action_ok はそれがうまくいったか */
-  robot?: { extend: number; lift: number; carried: string[]; dice: number; signal: boolean; action: Msg | null; action_ok: boolean }
+  robot?: {
+    extend: number
+    lift: number
+    /** 爪の目標と今の閉じ具合 (0 開く〜1 閉じる. 6 か所: 前の列の 左・中・右, 奥の列の 左・中・右) */
+    grip: number[]
+    grip_now: number[]
+    /** 挟む場所ごとに, 閉じた爪がボトルを挟んでいるか (1 / 0. 床に下ろしていても 1) */
+    holding: number[]
+    /** 挟む場所ごとに, 立っているボトルが挟める位置にあるか (1 / 0) */
+    in_range?: number[]
+    /** 投げる腕の角度の目標と今の角度 [rad] */
+    thrower: number
+    thrower_now: number
+    carried: string[]
+    dice: number
+    signal: boolean
+    action: Msg | null
+    action_ok: boolean
+  }
   match?: MatchStatus
+}
+
+// ---------------------------------------------------------------- 爪の表示
+// 6 か所を上から見た並び (上の段が前の列, 左から 左・中・右) で出す. 挟んでいる / 挟める位置にある / 閉じている / 開いている
+function showHand(rs: NonNullable<MatchState['robot']>) {
+  const cells = $('hand').querySelectorAll<HTMLElement>('span[data-slot]')
+  cells.forEach(c => {
+    const i = Number(c.dataset.slot) - 1
+    const state = rs.holding?.[i] ? 'hold' : rs.in_range?.[i] ? 'in' : (rs.grip?.[i] ?? 0) > 0.5 ? 'closed' : 'open'
+    c.className = state
+    c.title = { hold: '挟んでいる', in: '挟める位置にボトルがある (G で挟める)', closed: '閉じている', open: '開いている' }[state]
+  })
 }
 
 // ---------------------------------------------------------------- rosbridge
@@ -91,7 +121,7 @@ function setAction(text: string, ok: boolean) {
   e.className = ok ? 'ok' : 'ng'
 }
 let pubUi: ((m: { data: string }) => void) | null = null
-/** キーの操作をシミュレーターへ送る ("drive 0.6 0 0", "act grab", "mode course" など) */
+/** キーの操作をシミュレーターへ送る ("drive 0.6 0 0", "grip all 1", "thrower 1.0", "mode course" など) */
 const ui = (text: string) => pubUi?.({ data: text })
 
 function connect(onState: (s: MatchState) => void) {
@@ -282,7 +312,8 @@ addEventListener('resize', resize)
 resize()
 
 // ---------------------------------------------------------------- キーの操作
-// 台車は機体の向きで動かす: W 前 / S 後 / A 左 / D 右 / Q 左回り / E 右回り. Shift で速く
+// 台車は機体の向きで動かす: W 前 / S 後 / A 左 / D 右 / Q 左回り / E 右回り. Shift で速く.
+// C で微速に切り替える (爪で挟むときに ±8 mm まで寄せるため. Ctrl は Ctrl+W がタブを閉じるので使わない)
 const KEYS: Record<string, Vec3> = {
   KeyW: [1, 0, 0],
   KeyS: [-1, 0, 0],
@@ -296,6 +327,9 @@ const KEYS: Record<string, Vec3> = {
   ArrowRight: [0, 0, -1],
 }
 type ArmKey = 'extend' | 'lift'
+// 投げる腕: T を押すと振り上げ, 離すと戻す. 角度はシミュレーターの KEY_THROW と同じ (約 2.2 m 後ろへ飛ぶ)
+const THROW_KEY = 'KeyT',
+  THROW_ANGLE = 1.0
 // アームとリフト: 押している間, 目標を 0.4 m/s・0.3 m/s で動かす
 const ARM_KEYS: Record<string, [ArmKey, number]> = {
   KeyI: ['extend', 0.4],
@@ -303,14 +337,13 @@ const ARM_KEYS: Record<string, [ArmKey, number]> = {
   KeyU: ['lift', 0.3],
   KeyJ: ['lift', -0.3],
 }
-const ARM_MAX: Record<ArmKey, number> = { extend: 0.42, lift: 0.35 }
+const ARM_MAX: Record<ArmKey, number> = { extend: 0.46, lift: 0.35 }
 const armTarget: Record<ArmKey, number> = { extend: 0, lift: 0 }
-// 1 回押すと 1 回送る操作
+// 1 回押すと 1 回送る操作. 爪は G で全部閉じる・H で全部開ける・P で持っている場所を 1 つ開ける (置く)
 const ONCE: Record<string, string> = {
-  KeyG: 'act grab',
-  KeyP: 'act place',
-  KeyT: 'act throw',
-  KeyX: 'act dice',
+  KeyG: 'grip all 1',
+  KeyH: 'grip all 0',
+  KeyP: 'grip next 0',
   KeyZ: 'act signal',
   KeyR: 'reset',
   Enter: 'start',
@@ -319,9 +352,11 @@ const ONCE: Record<string, string> = {
   Digit2: 'button 2',
   Digit3: 'button 3',
   Digit4: 'button 4',
+  Digit5: 'button 5',
 }
 const held = new Set<string>()
 let fast = false,
+  slow = false,
   follow = false,
   sending = false,
   mode: Mode = 'free'
@@ -338,6 +373,12 @@ addEventListener('keydown', e => {
     e.preventDefault()
   }
   if (e.code === 'KeyF') follow = !follow
+  if (e.code === 'KeyC' && !e.repeat) {
+    slow = !slow
+    const st = document.getElementById('slow')
+    if (st) st.textContent = slow ? '微速 (C で戻す): 走る 0.05 m/s・回る 0.05 rad/s・アームとリフトは 1/4' : ''
+  }
+  if (e.code === THROW_KEY && !e.repeat) ui(`thrower ${THROW_ANGLE}`)
   const once = ONCE[e.code]
   if (once && !e.repeat) {
     if (e.code === 'Enter' && mode !== 'match') return
@@ -347,14 +388,35 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => {
   fast = e.shiftKey
   held.delete(e.code)
+  if (e.code === THROW_KEY && !$('guide').classList.contains('open')) ui('thrower 0')
 })
 addEventListener('blur', () => held.clear())
+// ボトルを持ったまま, リフトが低いのにアームを縮めると, 奥の列のボトルが台車の上の投げる腕の皿と台車に当たって倒れる.
+// キーでは, 持っている間は「リフト 0.15 m 未満ならアームは 0.09 m まで」「アーム 0.09 m 未満ならリフトは 0.15 m まで」で止める.
+// (自分のノードから送ったときは止めない. 説明の「うまくいかないとき」に書いてある)
+const SAFE_LIFT = 0.15,
+  SAFE_EXTEND = 0.09
+let lastRobot: MatchState['robot'] | undefined
+function guardArm(joint: ArmKey, value: number): number {
+  const rs = lastRobot
+  if (!rs?.carried.length) return value
+  if (joint === 'extend' && rs.lift < SAFE_LIFT - 0.005 && value < SAFE_EXTEND) {
+    setAction(`持ったままアームを縮めるのはここまで (ボトルが皿に当たる)。U でリフトを ${SAFE_LIFT} m 以上にすると縮められる`, false)
+    return Math.max(value, Math.min(armTarget.extend, SAFE_EXTEND))
+  }
+  if (joint === 'lift' && rs.extend < SAFE_EXTEND - 0.005 && value < SAFE_LIFT) {
+    setAction(`アームを縮めたまま下ろすのはここまで (ボトルが皿に当たる)。I でアームを ${SAFE_EXTEND} m 以上伸ばすと下ろせる`, false)
+    return Math.max(value, Math.min(armTarget.lift, SAFE_LIFT))
+  }
+  return value
+}
 setInterval(() => {
   for (const k of held) {
     const a = ARM_KEYS[k]
     if (!a) continue
     const [joint, speed] = a
-    armTarget[joint] = Math.max(0, Math.min(ARM_MAX[joint], armTarget[joint] + speed * 0.05))
+    const want = Math.max(0, Math.min(ARM_MAX[joint], armTarget[joint] + speed * (slow ? 0.25 : 1) * 0.05))
+    armTarget[joint] = speed < 0 ? guardArm(joint, want) : want
     ui(`arm ${joint} ${armTarget[joint].toFixed(3)}`)
   }
 }, 50)
@@ -368,8 +430,8 @@ setInterval(() => {
     })
   if (!drive.length && !sending) return
   sending = drive.length > 0
-  const lin = fast ? 1.5 : 0.6,
-    ang = fast ? 2.5 : 1.2
+  const lin = slow ? 0.05 : fast ? 1.5 : 0.6,
+    ang = slow ? 0.05 : fast ? 2.5 : 1.2
   ui(`drive ${(v[0] * lin).toFixed(2)} ${(v[1] * lin).toFixed(2)} ${(v[2] * ang).toFixed(2)}`)
 }, 50)
 
@@ -485,7 +547,7 @@ function showCourse(c: Course, m: MatchStatus) {
       : `<button class="go2" data-ui="demo ${kind}">お手本を見る</button>`
     const skip = c.trial ? '<button class="go2" data-ui="skip">済みにする</button>' : ''
     const demoNote = m.demo
-      ? `<div class="sub">お手本: ${kind === 'semi' ? 'match_semi が機構を動かす。走るのはキー、ボタン 1〜4 で動きを選ぶ' : 'match_auto が全部を動かす'}。お手本の回は数えない</div>`
+      ? `<div class="sub">お手本: ${kind === 'semi' ? 'match_semi が機構を動かす。走るのはキー、ボタン 1〜5 で動きを選ぶ' : 'match_auto が全部を動かす'}。お手本の回は数えない</div>`
       : ''
     html += `<div class="current"><div class="k">いまの課題</div><div class="t">${esc(tr(`match.task.${cur}`))}</div>
       <button class="go" data-guide="${esc(cur)}">説明を読む</button> ${demo} ${skip}${demoNote}
@@ -552,7 +614,7 @@ function startFree(bodies: Record<string, THREE.Group>) {
     const r = st.bodies.robot
     if (r) {
       const yaw = (2 * Math.atan2(r[6], r[3]) * 180) / Math.PI
-      $('pose').textContent = `x ${r[0].toFixed(2)} m, y ${r[1].toFixed(2)} m, 向き ${(((yaw + 540) % 360) - 180).toFixed(0)}°`
+      $('pose').textContent = `x ${r[0].toFixed(2)} m, y ${r[1].toFixed(2)} m, 向き ${(((yaw + 540) % 360) - 180).toFixed(1)}°`
     }
     const m = st.match
     if (m) {
@@ -565,8 +627,11 @@ function startFree(bodies: Record<string, THREE.Group>) {
     if (rs) {
       // キーを押していないあいだは, キーで動かす目標を今のアームとリフトに合わせる (自分のノードが動かしたあと用)
       for (const k of ['extend', 'lift'] as const) if (![...held].some(h => ARM_KEYS[h]?.[0] === k)) armTarget[k] = rs[k]
+      lastRobot = rs
       $('arm').textContent =
-        `アーム ${rs.extend.toFixed(2)} m, リフト ${rs.lift.toFixed(2)} m, 持っている ${rs.carried.length} 本, サイコロの目 ${rs.dice}`
+        `アーム ${rs.extend.toFixed(2)} m, リフト ${rs.lift.toFixed(2)} m, 投げる腕 ${(rs.thrower_now ?? 0).toFixed(2)} rad, ` +
+        `持っている ${rs.carried.length} 本, サイコロの目 ${rs.dice}`
+      showHand(rs)
       if (beacon && beaconOff) beacon.material = rs.signal ? beaconOn : beaconOff
       const key = JSON.stringify(rs.action)
       if (rs.action && key !== actionKey) {
@@ -585,7 +650,8 @@ void load().then(({ bodies, half }) => {
   surroundings(half)
   if (FREE) startFree(bodies)
   // #close でロボットに寄る. MuJoCo の (x, y) は three.js の (x, -y)
-  const robot = bodies.base_link
+  // ロボットの body の名前は, SRC2026 の試作が base_link, 関西春ロボコンが robot
+  const robot = bodies.base_link ?? bodies.robot
   if (location.hash === '#robotcam' && robot) {
     // ロボットのマスト上のカメラ (base_link から見て y 0.16 m, 高さ 0.36 m, 35 度見下ろし, 縦の画角 70 度)
     const mount = new THREE.Object3D()

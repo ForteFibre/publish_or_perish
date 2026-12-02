@@ -5,14 +5,18 @@
   起動したらブラウザで http://localhost:8765/match.html を開く.
   ロボットは画面のキー (W A S D で移動, Q E で回転) か, /robot/cmd_vel (geometry_msgs/msg/Twist) で動く.
     web_port : 画面の HTTP のポート
+    rosbridge_port : rosbridge のポート (ほかの launch と並べて起動するときに変える)
 -->
 <launch>
   <arg name="web_port" default="8765"/>
+  <arg name="rosbridge_port" default="9090"/>
 
   <node pkg="publish_or_perish" exec="match_sim.py" name="match_sim" output="screen"/>
 
-  <include file="$(find-pkg-share rosbridge_server)/launch/rosbridge_websocket_launch.xml"/>
+  <include file="$(find-pkg-share rosbridge_server)/launch/rosbridge_websocket_launch.xml">
+    <arg name="port" value="$(var rosbridge_port)"/>
+  </include>
 
-  <executable cmd="python3 $(find-pkg-share publish_or_perish)/scripts/web_server.py $(var web_port) $(find-pkg-share publish_or_perish)/web"
+  <executable cmd="python3 $(find-pkg-share publish_or_perish)/scripts/web_server.py $(var web_port) $(find-pkg-share publish_or_perish)/web $(var rosbridge_port)"
     output="log"/>
 </launch>

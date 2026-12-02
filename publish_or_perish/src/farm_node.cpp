@@ -70,7 +70,8 @@ std::string num(double v)
 // ノード名の分類. CLI でもプレイヤーでもないもの
 bool is_tool(const std::string & n)
 {
-  if (n == "farm") {return true;}
+  // match_sim と tank_sim は pop.launch.xml で一緒に起動する大会モードと戦車ゲーム
+  if (n == "farm" || n == "match_sim" || n == "tank_sim") {return true;}
   // demo_ はお手本 (画面から起動した解答例)
   for (const char * p : {"rosbridge", "rosapi", "rviz", "rqt", "rosbag2", "launch_ros_",
       "transform_listener_impl", "_ros2cli_daemon", "demo_"})

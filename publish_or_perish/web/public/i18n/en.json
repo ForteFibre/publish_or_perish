@@ -36,27 +36,14 @@
   "match": {
     "loaded": "Loaded {{path}}: {{bodies}} bodies, {{geoms}} geoms.",
     "reset": "Moved everything back to the start.",
-    "dropped": "{{name}} hit the wooden frame and fell. Raise the lift to {{height}} m or more to cross it.",
-    "grab": {
-      "lift_high": "The lift is too high ({{lift}} m). Lower it to {{max}} m or less, then grab.",
-      "none": "No standing bottle in front of the hand (from the hand center: {{front}} to {{back}} m forward, within {{side}} m left or right).",
-      "full": "The dice shows {{limit}}, so you can't hold more. You hold {{held}} bottles (rule 5.4).",
-      "done": "Grabbed {{n}} bottles ({{names}}). You hold {{held}}.",
-      "done_rest": "Grabbed {{n}} bottles ({{names}}). You hold {{held}}. The dice shows {{limit}}, so {{rest}} more can't be held."
+    "grip": {
+      "bad": "/robot/hand/grip has {{n}} values. Send {{want}} (front row left, center, right, then back row left, center, right).",
+      "none_held": "No jaw is holding a bottle (P opens one jaw that holds a bottle).",
+      "state": "Closed jaws: {{closed}}"
     },
-    "place": {
-      "none": "You are not holding a bottle.",
-      "done": "Released {{name}} (bottom height {{z}} m, zone: {{zone}}).",
-      "outside": "outside the zones"
-    },
-    "throw": {
-      "none": "You are not holding a herbicide bottle.",
-      "done": "Threw {{name}} ({{fwd}} m/s forward, {{up}} m/s up)."
-    },
-    "dice": {
-      "far": "The dice is too far ({{dist}} m from the hand center). Move within {{reach}} m.",
-      "done": "Rolled the dice ({{before}} -> {{after}})."
-    },
+    "held": "Picked up: {{names}} (holding {{held}})",
+    "thrown": "{{name}} left the cup (arm angle {{angle}} rad)",
+    "dice_rolled": "The die changed ({{before}} -> {{after}})",
     "signal": {
       "on": "Signal on.",
       "off": "Signal off."
@@ -87,6 +74,8 @@
       "early": "zone 12 was used before half bloom"
     },
     "notice": {
+      "over_limit": "Holding {{held}} bottles while the die shows {{limit}} (in a match this is a forced retry. Rule 5.4)",
+      "over_limit_stop": "Held {{held}} bottles while the die shows {{limit}}. Forced retry (press Y or call /match/retry to go back. Rule 5.4)",
       "start": "Match started",
       "setting": "Setting time: {{sec}} s",
       "placed": "Placed in common zone {{zone}}",
@@ -114,7 +103,8 @@
       "none_mech": "Your node has not moved the mechanism.",
       "button": "A button was pressed. In auto, nobody touches anything.",
       "lift_other": "The lift was moved with keys or CLI. Move it with your node.",
-      "demo": "This run used the example node, so it is not counted. Stop the example and press R to start over."
+      "demo": "This run used the example node, so it is not counted. Stop the example and press R to start over.",
+      "manual_node": "Manual tasks are done with keys. This run used your node, so it is not counted. Press R to start over."
     },
     "item": {
       "A": "First entry into area 2",
@@ -140,23 +130,212 @@
     },
     "task": {
       "m_exit": "Leave the start zone and enter area 2",
-      "m_dice": "Make the dice show 6",
+      "m_dice": "Push the dice to show 5",
       "m_grab": "Grab a sakura bottle",
       "m_place": "Place a sakura bottle in common zone 1",
       "m_half": "Reach half bloom",
       "m_bloom": "Declare full bloom",
-      "s_button": "With button 1, your node raises the lift",
-      "s_grab": "With button 1, your node grabs bottles",
-      "s_place": "With button 2, your node places a bottle",
-      "s_dice": "With button 3, your node rolls the dice",
+      "s_button": "With button 1, your node gets the hand ready",
+      "s_grab": "With button 2, your node grabs bottles",
+      "s_place": "With button 3, your node places a bottle",
+      "s_dice": "With button 4, your node rolls the dice",
       "s_bloom": "Declare full bloom in semi-auto",
       "a_exit": "Enter area 2 with your node only",
-      "a_dice": "Make the dice show 6 with your node only",
+      "a_dice": "Make the dice show 5 with your node only",
       "a_place": "Place in common zone 1 with your node only",
       "a_bloom": "Declare full bloom within 3 min with your node only"
     }
   },
   "guide": {
     "translation": "Translation"
+  },
+  "tank": {
+    "title": "Tank game",
+    "loaded": "Tank game: loaded {{stages}} stages.",
+    "ui_bad": "Unknown command from the screen: {{text}}",
+    "by": "{{text}} [{{src}}]",
+    "src": {
+      "keyboard": "keys",
+      "cli": "CLI",
+      "player": "your node",
+      "none": "nothing"
+    },
+    "not_now": "Not now (only while a stage is being played).",
+    "fire_full": "{{max}} shells are already in the air.",
+    "fire_cool": "Reloading.",
+    "fire_blocked": "The muzzle is inside a wall.",
+    "fired": "Fired ({{left}} more can be in the air).",
+    "mine_full": "{{max}} mines are already placed.",
+    "mined": "Placed a mine.",
+    "stage": {
+      "1": "The first field",
+      "2": "The patrolled field",
+      "3": "Bank shots",
+      "4": "Hay maze",
+      "5": "Everyone's field"
+    },
+    "kind": {
+      "player": {
+        "name": "You",
+        "desc": "Up to 5 shells and 2 mines"
+      },
+      "turret": {
+        "name": "Turret",
+        "desc": "Does not move. Shells bounce once"
+      },
+      "patrol": {
+        "name": "Patrol",
+        "desc": "Moves slowly. Shells bounce once"
+      },
+      "ricochet": {
+        "name": "Ricochet",
+        "desc": "Shells bounce twice; aims off the walls"
+      },
+      "miner": {
+        "name": "Miner",
+        "desc": "Moves fast and lays a mine every 5 s"
+      },
+      "fast": {
+        "name": "Rapid",
+        "desc": "No bounce, but shells twice as fast, 2 at a time"
+      },
+      "dummy": {
+        "name": "Target",
+        "desc": "Does not move or shoot"
+      },
+      "walker": {
+        "name": "Walking target",
+        "desc": "Walks slowly. Does not shoot"
+      },
+      "rookie": {
+        "name": "Rookie",
+        "desc": "Does not move. Sometimes fires a slow shell (no bounce)"
+      },
+      "scout": {
+        "name": "Scout",
+        "desc": "Moves slowly. Sometimes fires a slow shell (no bounce)"
+      }
+    },
+    "hud": {
+      "stage": "Stage {{n}} / {{total}}",
+      "lives": "Lives",
+      "enemies": "{{n}} enemies left",
+      "kills": "{{n}} enemies destroyed",
+      "ammo": "Shells {{out}} / {{max}}  Mines {{mines}} / {{mmax}}",
+      "keys": "Controls",
+      "key_move": "Forward / back",
+      "key_turn": "Turn left / right",
+      "key_aim": "Aim the turret",
+      "key_fire": "Fire",
+      "key_mine": "Lay a mine",
+      "key_reset": "Restart this stage",
+      "mouse": "Mouse",
+      "click": "Click",
+      "run": "Used in this stage",
+      "run_drive": "Drive",
+      "run_turret": "Turret",
+      "run_fire": "Fire",
+      "none": "not yet",
+      "enemies_title": "Enemy types",
+      "pick": "Pick a stage",
+      "modes": "Other modes",
+      "to_farm": "Farm",
+      "to_match": "Contest mode",
+      "conn_wait": "Connecting to the simulator",
+      "conn_ng": "Not connected to the simulator"
+    },
+    "phase": {
+      "intro": "{{n}} enemies",
+      "cleared": "Cleared",
+      "dead": "Destroyed. {{lives}} lives left",
+      "gameover": "Game over. Press R to start from stage 1",
+      "complete": "All {{total}} stages cleared. {{kills}} enemies destroyed. Press R to start from stage 1",
+      "practice_dead": "Destroyed. Same board again.",
+      "practice_cleared": "No enemies left. Same board again.",
+      "done": "Done",
+      "practice": "Practice"
+    },
+    "fire_off": "You cannot fire on this board (this task is only aiming or dodging).",
+    "mine_off": "You cannot place mines on this board.",
+    "mode": {
+      "intro": "Start here",
+      "free": "Free play",
+      "course": "Practice"
+    },
+    "level": {
+      "manual": {
+        "name": "Manual",
+        "desc": "Drive with the keys and the mouse"
+      },
+      "cli": {
+        "name": "CLI",
+        "desc": "Drive with ros2 commands"
+      },
+      "semi": {
+        "name": "Semi-auto",
+        "desc": "Keys drive. Your node aims and fires"
+      },
+      "auto": {
+        "name": "Auto",
+        "desc": "Your node does everything"
+      }
+    },
+    "task": {
+      "tm_move": "Drive 2 m with the keys",
+      "tm_shoot": "Aim with the mouse and hit the target",
+      "tm_bounce": "Hit the target with a shell that bounced off a wall",
+      "tc_pose": "Watch your position with ros2 topic echo",
+      "tc_turret": "Point the turret at the target with ros2 topic pub",
+      "tc_fire": "Work out the angle and fire with ros2 service call",
+      "ts_aim": "Your node points the turret at the nearest enemy",
+      "ts_fire": "Your node aims and fires (2 targets)",
+      "ts_battle": "Semi-auto: beat 2 enemies that shoot back",
+      "ta_dodge": "Your node drives and keeps dodging for 20 s",
+      "ta_goal": "Your node drives to the flag",
+      "ta_clear": "Fully automatic: beat 2 enemies"
+    },
+    "note": {
+      "wrong_src": "Do the {{what}} with {{want}} ({{who}} was also used on this board). Press R to restart the board.",
+      "not_yet": "The {{what}} has not been done with {{want}} yet.",
+      "moved": "Distance driven: {{d}} / {{need}} m",
+      "no_bounce": "That hit went straight. Hit with a shell that bounced off a wall once. Press R to restart the board.",
+      "aim_err": "Turret is {{err}} rad off the target (less than 0.03 rad passes).",
+      "track": "Time spent facing the nearest enemy: {{t}} / {{need}} s",
+      "survive": "Time survived: {{t}} / {{need}} s",
+      "goal": "{{d}} m to the flag",
+      "demo": "A board where the demo ran does not count. Stopping the demo restarts the board."
+    },
+    "notice": {
+      "task_done": "Done: {{task}}",
+      "all_done": "All practice tasks are done. Try the 5 stages in Free play.",
+      "trial": "Trial: starting from \"{{task}}\" (progress is not saved).",
+      "trial_end": "Trial ended. Back to the saved progress.",
+      "skip_trial_only": "Marking a task done only works during a trial.",
+      "demo_missing": "The demo package (publish_or_perish_answers) was not found.",
+      "demo_start": "Started the demo: {{cmd}}",
+      "demo_stop": "Stopped the demo."
+    },
+    "course": {
+      "current": "Current task",
+      "read": "Read the guide",
+      "demo": "Watch the demo",
+      "demo_stop": "Stop the demo",
+      "skip": "Mark done",
+      "trial": "Trial (progress is not saved)",
+      "trial_back": "Back to saved progress",
+      "try": "Try",
+      "try_title": "Try from this task (progress is not saved)",
+      "guide": "Guide",
+      "all_done": "All done. Try the 5 stages in Free play (top).",
+      "list": "Practice tasks",
+      "demo_semi": "Demo: tank_semi aims and fires. You drive with the keys. Demo boards do not count.",
+      "demo_auto": "Demo: tank_auto does everything. Demo boards do not count.",
+      "mouse_off": "In this level the mouse does not turn the turret (clicking does not fire).",
+      "level": "Practice: {{level}}",
+      "guide_bar": "Guide (Esc to close. The keys do not drive the tank while it is open.)",
+      "close": "Close",
+      "none_yet": "There is no guide for this task yet.",
+      "goal": "Flag"
+    }
   }
 }

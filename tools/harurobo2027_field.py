@@ -108,15 +108,34 @@ DICE = 150.0          # スポンジサイコロ 15 cm
 DICE_MASS = 0.08      # 重さの記載なし. スポンジなので軽くしておく
 
 # ロボット: 450 x 450 mm の全方向に動ける台車 (平面の 3 自由度を速度で動かす. 車輪は見た目だけ) と,
-# 前のマストを上下するリフト, 前へ伸びるアーム, アームの先のハンド (ボトルを横 3 x 奥 2 に並べて最大 6 本つかむ.
-# 並べた 6 本は 0.22 x 0.15 m で, 共通ゾーン 1 つ (0.30 x 0.462 m) に収まる).
-#   初期制限 700 x 700 x 700 (8.4): アームを縮めると前後 0.57 m, 幅 0.45 m, 高さ 0.66 m
-#   展開制限 1000 x 1000 x 1000 (8.5): アームを伸ばしきると前後 0.99 m
-#   重量制限 20 kg (8.3) の中で 12 kg
-# アームを伸ばしきると, ハンドの中心が機体の前端から 0.5 m 先に届く (エリア 2 の白線の外から共通ゾーンの中ほどまで).
-# リフト 0 でハンドに持ったボトルの底が床から 5 mm. 木枠 (89 mm) を越えるにはリフトを 0.09 m 以上にする.
+# 前のマストを上下するリフト, 前へ伸びるアーム, アームの先のハンド, 台車の上の投げる腕.
+#   ハンド: ボトルの胴を左右から縦に長い 2 枚の爪 (厚さ 4 mm, 高さ 140 mm) で挟む. 挟む場所は横 3 x 奥 2 の 6 か所
+#           (間は 85 mm. 並んだボトルの間 17 mm に爪が 2 枚入る). 6 か所は別々に開け閉めできる.
+#           爪の組は 1 つの台に載っていて, 台は弱いばねで横に浮いている (フローティング. ずれたボトルに台ごと寄る).
+#           爪の前の端 (つるつるの先) でサイコロを押して転がす.
+#   投げる腕: 台車の上で後ろの軸を中心に振り上げる長さ 0.34 m の腕. 先に除草剤ボトルを立てて入れる皿.
+#             皿はアームを縮めたときのハンドの奥の列の真ん中の真下にあり, ハンドからボトルを落として載せる. 後ろへ投げる.
+#   初期制限 700 x 700 x 700 (8.4) と 展開制限 1000 x 1000 x 1000 (8.5), 重量制限 20 kg (8.3) の中に収める
+#   (大きさと重さは関節の端の組み合わせごとに測って確かめた).
+# アームを伸ばしきる (0.46 m) と, 挟む場所の前の列は機体の中心から 0.735 m, 奥の列は 0.65 m 先に来る. 機体の中心を
+# x -0.735 に置くと, 前の列が x 0.0, 奥の列が x -0.085 で, どちらも共通ゾーン (x -0.15〜0.15) にボトルが収まる (はみ出すまで 31 mm).
+# そのとき台車の右の端は x -0.51 で, 梯子から白線まで伸びる木枠 (x -0.488 まで) に 22 mm の余裕がある.
+# (伸び 0.42 m では台車を x -0.72 に置いても奥の列のはみ出すまでが 6 mm, 木枠まで 7 mm だった. 0.46 m で展開時の前後は 0.995 m)
+# リフト 0 で爪は床から 0.04〜0.18 m (床のボトルの胴を挟む高さ). 持ったボトルの底の高さは リフト + 0.005 m.
+# 木枠 (89 mm) を越えるにはリフトを 0.09 m 以上にする. サイコロ (150 mm) は, リフト 0.06 m (爪の下端 0.10 m) で押すと転がる.
 ROBOT = dict(size=450.0, mass=12.0, start=(-3112.0, -3112.0), yaw=math.pi / 2,
-             extend=0.42, lift=0.35, hand_z=0.20)
+             extend=0.46, lift=0.35, hand_z=0.20)
+# ハンドの爪. 挟む場所 (ハンドの原点から 前, 左) [m] の並び = /robot/hand/grip の番号 1〜6
+PITCH = 0.085
+SLOTS = [(0.0, PITCH), (0.0, 0.0), (0.0, -PITCH), (-PITCH, PITCH), (-PITCH, 0.0), (-PITCH, -PITCH)]
+JAW_OPEN = 0.0395     # 開いたときの爪の中心の, 挟む場所の中心からの横のずれ [m] (爪の内側の面どうしの間は 75 mm. ボトルは φ68)
+JAW_SIZE = (0.02, 0.002, 0.07)   # 爪の板の半分の大きさ (前後, 厚さ, 高さ) [m]
+JAW_Z = -0.11         # 爪の中心の高さ (ハンドの原点から) [m]
+JAW_TRAVEL = 0.008    # 爪が閉じる向きに動ける距離 [m]. 胴 (φ68) には 0.0035 で当たる
+JAW_FORCE = 15.0      # 爪が挟む力の上限 [N]
+JAW_FLOAT = 0.006     # 台が横に動ける距離 (片側) [m]
+# 投げる腕: 軸の位置 (台車の原点から) と腕の長さ, 振れる角度, ばね (位置の比例) とトルクの上限
+THROWER = dict(pivot=(-0.15, 0.0, 0.10), length=0.34, max=1.3, kp=40.0, force=8.0)
 
 def fmt(*v):
     return ' '.join('0' if abs(a) < 1e-9 else f'{a:.4f}'.rstrip('0').rstrip('.') for a in v)
@@ -203,15 +222,22 @@ def dice(name, x, y):
 def build_objects():
     out = []
     for side, s in (('red', 1), ('blue', -1)):
-        # 桜ボトル 15 本: 桜ゾーン (450 x 1100) に 3 列 x 5 段. 段の間は 75 mm (ハンドの指の間隔. 3 本ずつつかめる).
-        # 手前の 3 段と奥の 2 段は 0.49 m 離す. 片方をつかみに行った台車 (幅 0.45 m) が, もう片方に当たらないようにするため
+        # 桜ボトル 15 本: 5 本ずつ 3 組. 1 組は x 2 列 x y 3 段 (間はどちらも 85 mm = ハンドの挟む場所の間隔) から,
+        # 手前 (東) の列の真ん中を抜いた 5 本. サイコロは押して転がすだけでは 5 までしか届かない (6 は 2 回転がす必要があり,
+        # 0.3 m 動いてサイコロゾーンから出る) ので, 1 回に持てるのは 5 本. 機体が -x を向いてハンドを差し込むと 1 組を一度に挟める.
+        # 組の真ん中の段の y は 1.462, 1.774, 2.086. 機体が上下の木枠に当たらずに寄れる範囲 (1.449〜2.099) の中で, 両端に 13 mm 残し,
+        # 組の間を空けた (組の間も 85 mm にすると, 隣の組のボトルと, つかむ組の外側の爪との隙間が 9.5 mm しかなく,
+        # 爪の台の浮き ±6 mm と位置のずれで隣の組を押してずらした. 空けると 66 mm)
         i = 0
-        for y in (1400, 1475, 1550, 2040, 2115):
-            for x in (-3387, -3237, -3087):
-                i += 1
-                out.append(bottle(f'{side}_sakura_{i}', s * x, y, BOTTLE_500, f'cap_{side}'))
-        # 除草剤ボトル 5 本: 除草剤ゾーン (450 x 1100) に 1 列. 間は 75 mm
-        for i, y in enumerate((2762, 2837, 2912, 2987, 3062), 1):
+        for yc in (1462, 1774, 2086):
+            for dy in (-85, 0, 85):
+                for x in (-3322, -3237):
+                    if x == -3237 and dy == 0:
+                        continue
+                    i += 1
+                    out.append(bottle(f'{side}_sakura_{i}', s * x, yc + dy, BOTTLE_500, f'cap_{side}'))
+        # 除草剤ボトル 5 本: 除草剤ゾーン (450 x 1100) に 1 列. 間は 85 mm
+        for i, y in enumerate((2742, 2827, 2912, 2997, 3082), 1):
             out.append(bottle(f'{side}_herbicide_{i}', s * -3237, y, BOTTLE_500, 'cap_yellow'))
         # 雑草ボトル 3 本: 雑草ゾーン (幅 250) の中. 木枠に触れない位置 (3.2.2)
         for i, y in enumerate((2500, 500, -1500), 1):
@@ -231,21 +257,42 @@ def build_robot():
         wheels.append(f'      <geom name="robot_wheel_{i}" class="robot_visual" type="cylinder" size="0.04 0.018" '
                       f'pos="{fmt(sx * (half - 0.06), sy * (half - 0.02), 0.04)}" quat="0.7071 0.7071 0 0" material="robot_rubber"/>')
     mast_x = half - 0.03
-    # ハンドの body の原点 = つかんだボトルの首の高さ. 指はボトルの左右を挟む位置に並べる (6 本分の 7 本)
-    fingers = '\n'.join(
-        f'            <geom class="robot_visual" type="box" size="0.07 0.006 0.03" pos="0 {fmt(y)} -0.01" material="robot_black"/>'
-        for y in (-0.1125, -0.0375, 0.0375, 0.1125))
+    # ハンドの body の原点 = リフト 0 で床から 0.20 m. 爪は挟む場所ごとに左右 2 枚.
+    # 左の爪の関節を動かし, 右の爪は等式の拘束で同じだけ反対へ動く
+    jaws = []
+    for i, (sx, sy) in enumerate(SLOTS, 1):
+        pair = []
+        for side, sgn in (('l', 1), ('r', -1)):
+            pair.append(f'''              <body name="robot_jaw{i}{side}" pos="0 {fmt(sgn * JAW_OPEN)} {fmt(JAW_Z)}" gravcomp="1">
+                <joint name="robot_jaw{i}{side}" type="slide" axis="0 {fmt(-sgn)} 0" range="0 {fmt(JAW_TRAVEL)}" damping="20" armature="0.05"/>
+                <inertial pos="0 0 0" mass="0.03" diaginertia="0.00001 0.00001 0.00001"/>
+                <geom name="robot_jaw{i}{side}" class="robot_jaw" type="box" size="{fmt(*JAW_SIZE)}"/>
+                <geom name="robot_jaw{i}{side}_tip" class="robot_jaw_tip" type="box" size="{fmt(0.002, JAW_SIZE[1], JAW_SIZE[2])}" pos="{fmt(JAW_SIZE[0] + 0.001, 0, 0)}"/>
+                <geom class="robot_visual" type="box" size="0.006 0.002 {fmt((-JAW_Z - JAW_SIZE[2]) / 2 + 0.01)}" pos="0 0 {fmt(JAW_SIZE[2] + (-JAW_Z - JAW_SIZE[2]) / 2 - 0.01)}" material="robot_black"/>
+              </body>''')
+        jaws.append(f'''            <body name="robot_slot{i}" pos="{fmt(sx, sy, 0)}" gravcomp="1">
+              <joint name="robot_slot{i}" type="slide" axis="0 1 0" range="-{fmt(JAW_FLOAT)} {fmt(JAW_FLOAT)}" stiffness="30" damping="1" armature="0.005"/>
+              <inertial pos="0 0 0.02" mass="0.02" diaginertia="0.00001 0.00001 0.00001"/>
+              <geom class="robot_visual" type="box" size="0.02 0.035 0.003" pos="0 0 0.03" material="robot_black"/>
+{chr(10).join(pair)}
+            </body>''')
     x, y = (v / 1000 for v in r['start'])
-    # 平面の 3 自由度は x, y のスライドを先に, 向きの回転を後に並べる (スライドの軸はワールドの x, y のまま)
+    t = THROWER
+    px, py, pz = t['pivot']
+    L = t['length']
+    # 台車の当たり判定: 床から 10 mm 浮かせた低い箱と, その上の左右の箱 (真ん中は投げる腕の通り道として空ける)
+    cover = half - 0.05
     return f'''    <body name="robot" pos="{fmt(x, y, 0)}">
       <joint name="robot_x" type="slide" axis="1 0 0"/>
       <joint name="robot_y" type="slide" axis="0 1 0"/>
       <joint name="robot_yaw" type="hinge" axis="0 0 1"/>
       <inertial pos="0 0 0.12" mass="{m}" diaginertia="{fmt(izz, izz, izz)}"/>
-      <!-- 当たり判定は台車だけ: 床から 10 mm 浮かせた箱 (高さは固定なので床とは当たらない). アームとハンドは当たらない -->
-      <geom name="robot_body" type="box" size="{fmt(half, half, 0.1)}" pos="0 0 0.11" group="2" rgba="1 0.5 0 0.3"/>
+      <geom name="robot_body" class="robot_col" type="box" size="{fmt(half, half, 0.04)}" pos="0 0 0.05" group="2" rgba="1 0.5 0 0.3"/>
+      <geom name="robot_body_l" class="robot_col" type="box" size="{fmt(0.17, (half - 0.05) / 2, 0.06)}" pos="{fmt(-half + 0.17, 0.05 + (half - 0.05) / 2, 0.15)}" group="2" rgba="1 0.5 0 0.3"/>
+      <geom name="robot_body_r" class="robot_col" type="box" size="{fmt(0.17, (half - 0.05) / 2, 0.06)}" pos="{fmt(-half + 0.17, -0.05 - (half - 0.05) / 2, 0.15)}" group="2" rgba="1 0.5 0 0.3"/>
       <geom name="robot_deck" class="robot_visual" type="box" size="{fmt(half, half, 0.015)}" pos="0 0 0.075" material="robot_aluminium"/>
-      <geom name="robot_cover" class="robot_visual" type="box" size="{fmt(half - 0.07, half - 0.05, 0.06)}" pos="-0.04 0 0.15" material="robot_red"/>
+      <geom name="robot_cover_l" class="robot_visual" type="box" size="{fmt(0.155, (cover - 0.05) / 2, 0.06)}" pos="{fmt(-0.04, 0.05 + (cover - 0.05) / 2, 0.15)}" material="robot_red"/>
+      <geom name="robot_cover_r" class="robot_visual" type="box" size="{fmt(0.155, (cover - 0.05) / 2, 0.06)}" pos="{fmt(-0.04, -0.05 - (cover - 0.05) / 2, 0.15)}" material="robot_red"/>
       <geom name="robot_mast_l" class="robot_visual" type="box" size="0.015 0.015 0.3" pos="{fmt(mast_x, 0.13, 0.36)}" material="robot_aluminium"/>
       <geom name="robot_mast_r" class="robot_visual" type="box" size="0.015 0.015 0.3" pos="{fmt(mast_x, -0.13, 0.36)}" material="robot_aluminium"/>
       <geom name="robot_mast_top" class="robot_visual" type="box" size="0.015 0.145 0.015" pos="{fmt(mast_x, 0, 0.645)}" material="robot_aluminium"/>
@@ -253,24 +300,54 @@ def build_robot():
       <geom name="robot_estop" class="robot_visual" type="cylinder" size="0.022 0.012" pos="{fmt(-half + 0.08, 0.1, 0.26)}" material="robot_estop"/>
       <site name="robot_beacon" pos="{fmt(-half + 0.08, -0.1, 0.25)}" size="0.03"/>
       <geom name="robot_beacon" class="robot_visual" type="cylinder" size="0.03 0.04" pos="{fmt(-half + 0.08, -0.1, 0.25)}" material="robot_beacon_off"/>
+      <geom class="robot_visual" type="box" size="0.02 0.03 0.02" pos="{fmt(px, py, pz - 0.0)}" material="robot_black"/>
 {chr(10).join(wheels)}
-      <body name="robot_lift" pos="{fmt(mast_x, 0, r['hand_z'])}">
+      <!-- 投げる腕. 0 rad で前へ寝ていて, 皿は台車の前端の真ん中. 角度を増やすと振り上がり, 皿のボトルを後ろへ投げる -->
+      <body name="robot_thrower" pos="{fmt(px, py, pz)}">
+        <joint name="robot_thrower" type="hinge" axis="0 -1 0" range="0 {fmt(t['max'])}" damping="0.05" armature="0.002"/>
+        <inertial pos="{fmt(L * 0.6, 0, 0.02)}" mass="0.4" diaginertia="0.004 0.004 0.0005"/>
+        <geom name="robot_thrower_bar" class="robot_col" type="box" size="{fmt(L / 2 - 0.02, 0.012, 0.006)}" pos="{fmt(L / 2 - 0.02, 0, 0.004)}" material="robot_aluminium"/>
+        <!-- 皿: 内側 100 mm 角, 深さ 30 mm (ボトル φ68 が 16 mm ずれていても入る) -->
+        <geom name="robot_cup_floor" class="robot_col" type="box" size="0.054 0.054 0.005" pos="{fmt(L, 0, 0.01)}" material="robot_yellow"/>
+        <geom name="robot_cup_f" class="robot_col" type="box" size="0.002 0.054 0.015" pos="{fmt(L + 0.052, 0, 0.03)}" material="robot_yellow"/>
+        <geom name="robot_cup_b" class="robot_col" type="box" size="0.002 0.054 0.015" pos="{fmt(L - 0.052, 0, 0.03)}" material="robot_yellow"/>
+        <geom name="robot_cup_l" class="robot_col" type="box" size="0.054 0.002 0.015" pos="{fmt(L, 0.052, 0.03)}" material="robot_yellow"/>
+        <geom name="robot_cup_r" class="robot_col" type="box" size="0.054 0.002 0.015" pos="{fmt(L, -0.052, 0.03)}" material="robot_yellow"/>
+        <site name="cup_center" pos="{fmt(L, 0, 0.015)}" size="0.01"/>
+      </body>
+      <!-- リフトから先は重力を打ち消す (実機ではモーターのブレーキと減速機で保持する. 位置ばねだけだと持つ物の重さで垂れる) -->
+      <body name="robot_lift" pos="{fmt(mast_x, 0, r['hand_z'])}" gravcomp="1">
         <joint name="robot_lift" type="slide" axis="0 0 1" range="0 {fmt(r['lift'])}"/>
         <inertial pos="0 0 0" mass="0.8" diaginertia="0.01 0.01 0.01"/>
-        <geom class="robot_visual" type="box" size="0.025 0.15 0.04" pos="0.025 0 0" material="robot_black"/>
-        <body name="robot_arm" pos="0 0 0">
+        <geom class="robot_visual" type="box" size="0.025 0.15 0.04" pos="0.025 0 0.06" material="robot_black"/>
+        <body name="robot_arm" pos="0 0 0" gravcomp="1">
           <joint name="robot_extend" type="slide" axis="1 0 0" range="0 {fmt(r['extend'])}"/>
           <inertial pos="0 0 0" mass="0.6" diaginertia="0.01 0.01 0.01"/>
           <!-- 腕: 長さ 0.5 m の角パイプ. 縮めると機体の上に収まり, 伸ばすと前に出る -->
-          <geom class="robot_visual" type="box" size="0.25 0.02 0.02" pos="-0.17 0 0.03" material="robot_aluminium"/>
-          <body name="robot_hand" pos="0.08 0 0">
-            <geom class="robot_visual" type="box" size="0.075 0.13 0.012" pos="0 0 0.03" material="robot_white"/>
-{fingers}
-            <site name="hand_center" pos="0.035 0 0" size="0.01"/>
+          <geom class="robot_visual" type="box" size="0.25 0.02 0.02" pos="-0.17 0 0.06" material="robot_aluminium"/>
+          <body name="robot_hand" pos="0.08 0 0" gravcomp="1">
+            <inertial pos="{fmt(-PITCH / 2, 0, 0.025)}" mass="0.3" diaginertia="0.002 0.001 0.003"/>
+            <!-- 爪を吊る板. 下の面はリフト 0 でキャップ (213 mm) の上 -->
+            <geom name="robot_hand_plate" class="robot_col" type="box" size="{fmt(PITCH / 2 + 0.035, PITCH + 0.04, 0.008)}" pos="{fmt(-PITCH / 2, 0, 0.025)}" material="robot_white"/>
+            <geom class="robot_visual" type="box" size="0.02 0.02 0.02" pos="{fmt(-PITCH / 2, 0, 0.053)}" material="robot_aluminium"/>
+{chr(10).join(jaws)}
+            <site name="hand_center" pos="{fmt(-PITCH / 2, 0, 0)}" size="0.01"/>
           </body>
         </body>
       </body>
     </body>'''
+
+
+def build_hand_equality():
+    """右の爪を左の爪と同じだけ動かす拘束."""
+    return '\n'.join(f'    <joint joint1="robot_jaw{i}r" joint2="robot_jaw{i}l" polycoef="0 1 0 0 0" solref="0.004 1"/>'
+                     for i in range(1, len(SLOTS) + 1))
+
+
+def build_hand_actuators():
+    return '\n'.join(
+        f'    <position name="robot_jaw{i}" joint="robot_jaw{i}l" kp="3000" dampratio="1" ctrlrange="0 {fmt(JAW_TRAVEL)}" '
+        f'forcerange="-{fmt(JAW_FORCE)} {fmt(JAW_FORCE)}"/>' for i in range(1, len(SLOTS) + 1))
 
 
 TEMPLATE = '''<!--
@@ -280,7 +357,11 @@ TEMPLATE = '''<!--
 -->
 <mujoco model="harurobo2027">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic"/>
+  <!-- 爪でボトルを挟むので, 時間刻みは 1 ms (爪の接触の時定数を 2 ms にするため).
+       箱と円柱の接触は 1 点になりやすいので, 複数点を出す (multiccd. 爪の上と下の 2 か所で挟む) -->
+  <option timestep="0.001" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" impratio="5">
+    <flag multiccd="enable"/>
+  </option>
 
   <default>
     <geom friction="0.8 0.005 0.0001" solref="0.008 1"/>
@@ -308,6 +389,23 @@ TEMPLATE = '''<!--
     </default>
     <default class="pip">
       <geom group="3" contype="0" conaffinity="0"/>
+    </default>
+    <!-- ロボットの当たり判定. contype 2 / conaffinity 1 なので, ロボットどうしは当たらず, フィールドとオブジェクトには当たる -->
+    <default class="robot_col">
+      <geom group="0" contype="2" conaffinity="1" density="0" material="robot_aluminium"/>
+    </default>
+    <!-- 爪はゴム (摩擦 1.5). priority で爪の側の値を使わせる.
+         MuJoCo の摩擦は柔らかいので, 横向きの力がかかり続けると, 挟んだボトルが力に比例した速さで爪の間を滑る.
+         速さは接触の時定数 (solref の 1 つ目) にほぼ比例する (旋回 3 rad/s で, 0.02 s なら 26 mm/s, 0.002 s なら 1.2 mm/s).
+         時定数は時間刻みの 2 倍 (0.002 s) まで小さくできる -->
+    <default class="robot_jaw">
+      <geom group="0" contype="2" conaffinity="1" density="0" material="robot_rubber" friction="1.5 0.02 0.0001" condim="4"
+            priority="1" solref="0.002 1"/>
+    </default>
+    <!-- 爪の前の端. つるつる (摩擦 0.05). サイコロを押すと上へ滑るので転がる (爪のゴムで押すと, 面が持ち上がれず滑って動く).
+         差し込むときに当たったボトルも横へ逃がす -->
+    <default class="robot_jaw_tip">
+      <geom group="0" contype="2" conaffinity="1" density="0" material="robot_white" friction="0.05 0.005 0.0001" priority="2" solref="0.004 1"/>
     </default>
     <default class="robot_visual">
       <geom group="3" contype="0" conaffinity="0" density="0"/>
@@ -356,6 +454,10 @@ TEMPLATE = '''<!--
 {robot}
   </worldbody>
 
+  <equality>
+{equality}
+  </equality>
+
   <actuator>
     <!-- 台車の速度. 指令はワールドの向きの速度 (シミュレーターのノードが機体の向きから変換する).
          力の上限で加速度が決まる: 120 N / 13.4 kg = 9 m/s^2 -->
@@ -363,8 +465,12 @@ TEMPLATE = '''<!--
     <velocity name="robot_vy" joint="robot_y" kv="600" forcerange="-120 120"/>
     <velocity name="robot_wz" joint="robot_yaw" kv="30" forcerange="-15 15"/>
     <!-- リフトとアームは位置で動かす. 速さはシミュレーターのノードが目標を少しずつ動かして決める -->
-    <position name="robot_lift" joint="robot_lift" kp="3000" dampratio="1" ctrlrange="0 {lift}"/>
+    <position name="robot_lift" joint="robot_lift" kp="8000" dampratio="1" ctrlrange="0 {lift}" forcerange="-400 400"/>
     <position name="robot_extend" joint="robot_extend" kp="2000" dampratio="1" ctrlrange="0 {extend}"/>
+    <!-- 爪: 位置で動かし, 挟む力は forcerange で頭打ちにする (6 か所それぞれ) -->
+{hand}
+    <!-- 投げる腕: 位置で動かす. 速く振るのでばねを強く, トルクの上限で振る速さが決まる -->
+    <position name="robot_thrower" joint="robot_thrower" kp="{thr_kp}" dampratio="0.6" ctrlrange="0 {thr_max}" forcerange="-{thr_f} {thr_f}"/>
   </actuator>
 </mujoco>
 '''
@@ -375,7 +481,9 @@ def main():
     geoms, sites = build_field()
     xml = TEMPLATE.format(geoms='\n'.join('      ' + g for g in geoms), sites='\n'.join('      ' + s for s in sites),
                           objects=build_objects(), robot=build_robot(),
-                          lift=fmt(ROBOT['lift']), extend=fmt(ROBOT['extend']))
+                          lift=fmt(ROBOT['lift']), extend=fmt(ROBOT['extend']),
+                          equality=build_hand_equality(), hand=build_hand_actuators(),
+                          thr_kp=fmt(THROWER['kp']), thr_max=fmt(THROWER['max']), thr_f=fmt(THROWER['force']))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(xml)
     print(f'{out}: 床・木枠・線 {len(geoms)} 個, ゾーン {len(sites)} 個')

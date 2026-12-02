@@ -15,8 +15,20 @@
   <depend>std_msgs</depend>
   <depend>std_srvs</depend>
 
+  <!-- en.json から文言のヘッダーを作る (cmake/gen_messages.py) -->
+  <build_depend>python3</build_depend>
+
   <exec_depend>rosbridge_server</exec_depend>
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <!-- 大会モード (match_sim.py). mujoco は pip にしかないので, CMake が PyPI の wheel を同梱する (cmake/vendor_mujoco.cmake).
+       numpy と typing_extensions は同梱した mujoco が import する -->
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-typing-extensions</exec_depend>
+  <!-- 起動 (ros2 launch) と, お手本 (ros2 run publish_or_perish_answers ...) -->
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>ros2run</exec_depend>
+  <exec_depend>publish_or_perish_answers</exec_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
 

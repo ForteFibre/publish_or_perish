@@ -16,6 +16,7 @@ export {
   FastForward,
   FileCode,
   Flag,
+  Gamepad2,
   Hammer,
   Info,
   Languages,
