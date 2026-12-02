@@ -10,7 +10,38 @@ ROS 2 を学ぶための農場ゲーム。農場のロボットを topic と ser
 | `publish_or_perish` | 農場のノード (C++) と、ブラウザで見る 3D 画面 (`web/`) |
 | `publish_or_perish_answers` | 課題の解答例 (講師用) |
 
-## 遊び方
+## 入れ方
+
+ROS 2 Jazzy (Ubuntu 24.04) が入っている PC なら、ソースからビルドしなくても .deb で入れられる。
+
+1. [リリースのページ](https://github.com/ForteFibre/publish_or_perish/releases) の最新の版から、2 つの .deb を落とす (PC の CPU に合わせて `amd64` か `arm64`)
+   - `ros-jazzy-publish-or-perish_<版>-0noble_<CPU>.deb` (ゲーム)
+   - `ros-jazzy-publish-or-perish-answers_<版>-0noble_<CPU>.deb` (お手本で動かす解答例)
+2. 落とした場所で入れる。足りない ROS のパッケージ (rosbridge など) も一緒に入る
+
+   ```bash
+   sudo apt install ./ros-jazzy-publish-or-perish*.deb
+   ```
+
+3. 起動する
+
+   ```bash
+   source /opt/ros/jazzy/setup.bash
+   ros2 launch publish_or_perish pop.launch.xml
+   ```
+
+4. ブラウザで開く。画面の「ほかのモード」から行き来できる
+   - 農場: http://localhost:8765
+   - 大会モード: http://localhost:8765/match.html
+   - 戦車ゲーム: http://localhost:8765/tank.html
+
+新しい版に替えるときは、新しい .deb を落として同じように `sudo apt install ./ros-jazzy-publish-or-perish*.deb` をする。
+消すときは `sudo apt remove ros-jazzy-publish-or-perish ros-jazzy-publish-or-perish-answers`。
+進み具合は `~/.publish_or_perish/` にあるので、入れ直しても消えない。
+
+大会モードのシミュレーター (MuJoCo) は .deb の中に入っている (pip で入れなくてよい)。
+
+## 遊び方 (ソースから)
 
 ```bash
 cd ~/src26_ws
@@ -281,6 +312,19 @@ pnpm typecheck
 ```
 
 `/farm/state` の形を変えたら, `packages/ros/src/farm.ts` のスキーマを直し, `packages/ros/src/fixtures/` に記録し直した状態を置く (`ros2 topic echo --once --field data /farm/state --full-length` の出力)。
+
+## .deb を作る
+
+`tools/build_deb.sh` が 2 つの .deb を作る。ROS 2 Jazzy の入った Ubuntu 24.04 の中で root で動かす前提なので、手元では Docker で動かす。
+
+```bash
+docker run --rm -v "$PWD":/src:ro -v "$PWD/deb":/out -e HOST_UID="$(id -u)" ros:jazzy-ros-base \
+  bash /src/tools/build_deb.sh /out
+```
+
+- スクリプトがするのは、画面 (`web/dist`) を作ることと、`bloom-generate rosdebian` → `fakeroot debian/rules binary` を呼ぶことだけ
+- MuJoCo (Python の `mujoco` と `glfw`) は、CMake が PyPI の wheel を版と SHA256 を固定して取り、`lib/publish_or_perish/vendor/python` に入れる (`publish_or_perish/cmake/vendor_mujoco.cmake`)。`match_sim.py` は、pip の mujoco が無いときにここを使う。ソースからビルドするときに同梱しないなら `--cmake-args -DPOP_VENDOR_MUJOCO=OFF`
+- リリース: `package.xml` の `<version>` (2 つとも) を上げてから、同じ版のタグ `v<版>` を push する。`.github/workflows/release.yml` が amd64 と arm64 の .deb を作ってリリースに添付する
 
 ## 構成
 
