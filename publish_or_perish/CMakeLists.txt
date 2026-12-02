@@ -43,7 +43,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/web/dist/index.html)
 else()
   message(WARNING "web/dist がないので画面を入れない. このディレクトリで docker build -f web/Dockerfile --output type=local,dest=web/dist . を実行してから colcon build し直す")
 endif()
-install(PROGRAMS scripts/match_sim.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/match_sim.py scripts/tank_sim.py DESTINATION lib/${PROJECT_NAME})
 # 訳の表. match_sim.py が英語の文を引くのに使う (画面は web/dist に入った写しを使う)
 install(DIRECTORY web/public/i18n DESTINATION share/${PROJECT_NAME})
 

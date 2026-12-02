@@ -168,5 +168,88 @@
   },
   "guide": {
     "translation": "Translation"
+  },
+  "tank": {
+    "title": "Tank game",
+    "loaded": "Tank game: loaded {{stages}} stages.",
+    "ui_bad": "Unknown command from the screen: {{text}}",
+    "by": "{{text}} [{{src}}]",
+    "src": {
+      "keyboard": "keys",
+      "cli": "CLI",
+      "player": "your node"
+    },
+    "not_now": "Not now (only while a stage is being played).",
+    "fire_full": "{{max}} shells are already in the air.",
+    "fire_cool": "Reloading.",
+    "fire_blocked": "The muzzle is inside a wall.",
+    "fired": "Fired ({{left}} more can be in the air).",
+    "mine_full": "{{max}} mines are already placed.",
+    "mined": "Placed a mine.",
+    "stage": {
+      "1": "The first field",
+      "2": "The patrolled field",
+      "3": "Bank shots",
+      "4": "Hay maze",
+      "5": "Everyone's field"
+    },
+    "kind": {
+      "player": {
+        "name": "You",
+        "desc": "Up to 5 shells and 2 mines"
+      },
+      "turret": {
+        "name": "Turret",
+        "desc": "Does not move. Shells bounce once"
+      },
+      "patrol": {
+        "name": "Patrol",
+        "desc": "Moves slowly. Shells bounce once"
+      },
+      "ricochet": {
+        "name": "Ricochet",
+        "desc": "Shells bounce twice; aims off the walls"
+      },
+      "miner": {
+        "name": "Miner",
+        "desc": "Moves fast and lays a mine every 5 s"
+      },
+      "fast": {
+        "name": "Rapid",
+        "desc": "No bounce, but shells twice as fast, 2 at a time"
+      }
+    },
+    "hud": {
+      "stage": "Stage {{n}} / {{total}}",
+      "lives": "Lives",
+      "enemies": "{{n}} enemies left",
+      "kills": "{{n}} enemies destroyed",
+      "ammo": "Shells {{out}} / {{max}}  Mines {{mines}} / {{mmax}}",
+      "keys": "Controls",
+      "key_move": "Forward / back",
+      "key_turn": "Turn left / right",
+      "key_aim": "Aim the turret",
+      "key_fire": "Fire",
+      "key_mine": "Lay a mine",
+      "key_reset": "Restart this stage",
+      "mouse": "Mouse",
+      "click": "Click",
+      "run": "Used in this stage",
+      "run_drive": "Drive",
+      "run_turret": "Turret",
+      "run_fire": "Fire",
+      "none": "not yet",
+      "enemies_title": "Enemy types",
+      "pick": "Pick a stage",
+      "conn_wait": "Connecting to the simulator",
+      "conn_ng": "Not connected to the simulator"
+    },
+    "phase": {
+      "intro": "{{n}} enemies",
+      "cleared": "Cleared",
+      "dead": "Destroyed. {{lives}} lives left",
+      "gameover": "Game over. Press R to start from stage 1",
+      "complete": "All {{total}} stages cleared. {{kills}} enemies destroyed. Press R to start from stage 1"
+    }
   }
 }
