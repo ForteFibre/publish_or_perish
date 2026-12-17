@@ -1,7 +1,7 @@
 // 戦車ゲームの画面. tank_sim.py の /tank/state (JSON) を rosbridge で読んで盤を描き, キーとマウスの操作を /tank/ui に送る.
 // キーと自分のノードの操作を, シミュレーターが分けて数えるため, キーは /tank/cmd_vel ではなく /tank/ui で送る.
 // 盤の座標 (x 右, y 奥, 原点は左下の角) を, three.js の (x, 上, -y) に写し, 盤の中心を原点に置く.
-// モードは 自由に遊ぶ (5 面) と 練習 (課題を順に). 練習の札・説明 (public/guide/<言語>/<id>.md) の出し方は大会モードと同じ.
+// モードは 自由に遊ぶ (5 面) と 練習 (課題を順に). 練習の札・説明は public/guide/<言語>/<id>.md.
 
 import { esc, expandMessages, render as renderGuide } from '@pop/guide'
 import { currentLang, initI18n, type Msg, tm, tr } from '@pop/i18n'

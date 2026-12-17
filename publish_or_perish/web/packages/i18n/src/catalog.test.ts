@@ -1,4 +1,4 @@
-// 訳の表と, 表を使う側 (C++, match_sim.py, 画面) が食い違っていないかを確かめる.
+// 訳の表と, 表を使う側 (C++, tank_sim.py, 画面) が食い違っていないかを確かめる.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -9,11 +9,11 @@ const read = (p: string) => readFileSync(join(pkg, p), 'utf8')
 const ja = flatten(JSON.parse(read('web/public/i18n/ja.json')) as Catalog)
 const en = flatten(JSON.parse(read('web/public/i18n/en.json')) as Catalog)
 const cpp = ['world', 'progress', 'doctor', 'farm_node'].map(f => read(`src/${f}.cpp`)).join('\n')
-const py = ['match_sim', 'tank_sim'].map(f => read(`scripts/${f}.py`)).join('\n')
+const py = ['tank_sim'].map(f => read(`scripts/${f}.py`)).join('\n')
 const all = (re: RegExp, text: string) => [...text.matchAll(re)].map(m => m[1] as string)
 
 // ターミナルに出す文 (英語の表が要る) の名前空間
-const CLI = ['srv', 'param', 'console', 'crop', 'match', 'tank']
+const CLI = ['srv', 'param', 'console', 'crop', 'tank']
 
 describe('訳の表', () => {
   it('英語の表のキーは, すべて日本語の表にもある', () => {
@@ -30,9 +30,9 @@ describe('訳の表', () => {
   })
 })
 
-describe('C++ と match_sim.py・tank_sim.py が使うキー', () => {
+describe('C++ と tank_sim.py が使うキー', () => {
   it('文字列で書いたキーが日本語の表にある', () => {
-    const ns = 'srv|param|console|log|notice|title|unit|stage|upcoming|mission|achievement|shop|wire|doctor|build_why|crop|match'
+    const ns = 'srv|param|console|log|notice|title|unit|stage|upcoming|mission|achievement|shop|wire|doctor|build_why|crop'
     const keys = [...all(new RegExp(`"((?:${ns})\\.[\\w.]+)"`, 'g'), cpp), ...all(/msg\('([\w.]+)'/g, py)]
     expect(keys.length).toBeGreaterThan(50)
     // "doctor.stale.title" のようなキーと, "mission." + id + ".title" の前半 ("mission.") を分ける
@@ -74,7 +74,7 @@ describe('C++ と match_sim.py・tank_sim.py が使うキー', () => {
     expect(bad).toEqual([])
   })
 
-  it('match_sim.py・tank_sim.py で渡す値の名前が, 表の文の埋め込みと同じ', () => {
+  it('tank_sim.py で渡す値の名前が, 表の文の埋め込みと同じ', () => {
     // msg('キー', 名前=値, ...) の括弧の対応を数え, 一番外のカンマで分けて 名前= を取る
     const found: { key: string; names: string }[] = []
     for (const m of py.matchAll(/msg\('([\w.]+)'/g)) {

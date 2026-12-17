@@ -1,4 +1,4 @@
-// 画面の訳. 訳の表は public/i18n/<言語>.json (C++ と match_sim.py も同じ表を使う).
+// 画面の訳. 訳の表は public/i18n/<言語>.json (C++ と tank_sim.py も同じ表を使う).
 // ターミナルに出る文 (service の返事など) の元は en.json, 画面にだけ出る文の元は ja.json.
 // 英語の画面はまだ作っていないので, en.json にない文は日本語で出す (fallbackLng).
 // 設計: docs/design/web-architecture.md の「メッセージと i18n」

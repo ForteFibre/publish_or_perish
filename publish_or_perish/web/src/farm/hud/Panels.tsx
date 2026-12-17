@@ -322,7 +322,6 @@ export function Buttons() {
           </Button>
         }
         items={[
-          { label: tr('ui.modes.match'), icon: <Icon.Trophy size={16} aria-hidden />, onSelect: () => location.assign('match.html') },
           { label: tr('ui.modes.tank'), icon: <Icon.Gamepad2 size={16} aria-hidden />, onSelect: () => location.assign('tank.html') },
         ]}
       />

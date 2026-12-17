@@ -34,14 +34,13 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: resolve(import.meta.dirname, 'index.html'),
-        match: resolve(import.meta.dirname, 'match.html'),
         tank: resolve(import.meta.dirname, 'tank.html'),
       },
       output: {
         entryFileNames: 'assets/[name].js',
         chunkFileNames: 'assets/[name].js',
         assetFileNames: 'assets/[name][extname]',
-        // 農場・大会モード・戦車ゲームで共有するライブラリ (three.js, roslib) を 1 つにまとめる
+        // 農場・戦車ゲームで共有するライブラリ (three.js, roslib) を 1 つにまとめる
         advancedChunks: { groups: [{ name: 'vendor', test: /node_modules/ }] },
       },
     },
