@@ -1,13 +1,12 @@
 <?xml version="1.0"?>
 <!--
   pop.launch.xml
-  農場 (farm_node), 大会モード (match_sim.py), 戦車ゲーム (tank_sim.py) をまとめて起動する.
-  rosbridge と画面の HTTP サーバーは 1 つずつで, 3 つの画面を同じポートから配る.
+  農場 (farm_node) と戦車ゲーム (tank_sim.py) をまとめて起動する.
+  rosbridge と画面の HTTP サーバーは 1 つずつで, 2 つの画面を同じポートから配る.
   画面の「ほかのモード」から行き来できる.
     http://localhost:8765            農場
-    http://localhost:8765/match.html 大会モード
     http://localhost:8765/tank.html  戦車ゲーム
-  farm.launch.xml・match.launch.xml・tank.launch.xml は 1 つだけを起動する (ほかの画面はシミュレーターにつながらない).
+  farm.launch.xml・tank.launch.xml は 1 つだけを起動する (ほかの画面はシミュレーターにつながらない).
   引数は farm.launch.xml と同じものに, rosbridge_port を足した.
     reset       : true で農場の保存を消して最初から
     web_port    : 画面の HTTP のポート
@@ -34,7 +33,6 @@
     <param name="package" value="$(var package)"/>
     <param name="start_stage" value="$(var start_stage)"/>
   </node>
-  <node pkg="publish_or_perish" exec="match_sim.py" name="match_sim" output="screen"/>
   <node pkg="publish_or_perish" exec="tank_sim.py" name="tank_sim" output="screen"/>
 
   <include file="$(find-pkg-share rosbridge_server)/launch/rosbridge_websocket_launch.xml">

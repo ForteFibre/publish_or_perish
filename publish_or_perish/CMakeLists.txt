@@ -36,17 +36,15 @@ target_link_libraries(farm_node farm_core
   rclcpp::rclcpp ${geometry_msgs_TARGETS} ${nav_msgs_TARGETS} ${std_msgs_TARGETS} ${std_srvs_TARGETS})
 
 install(TARGETS farm_node DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY launch scripts models DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch scripts DESTINATION share/${PROJECT_NAME})
 # 画面は web/ のソースから作った web/dist を入れる (作り方は web/Dockerfile の先頭)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/web/dist/index.html)
   install(DIRECTORY web/dist/ DESTINATION share/${PROJECT_NAME}/web)
 else()
   message(WARNING "web/dist がないので画面を入れない. このディレクトリで docker build -f web/Dockerfile --output type=local,dest=web/dist . を実行してから colcon build し直す")
 endif()
-install(PROGRAMS scripts/match_sim.py scripts/tank_sim.py DESTINATION lib/${PROJECT_NAME})
-# PyPI の mujoco の wheel を同梱する (lib/publish_or_perish/vendor/python). 同梱しないときは -DPOP_VENDOR_MUJOCO=OFF
-include(cmake/vendor_mujoco.cmake)
-# 訳の表. match_sim.py が英語の文を引くのに使う (画面は web/dist に入った写しを使う)
+install(PROGRAMS scripts/tank_sim.py DESTINATION lib/${PROJECT_NAME})
+# 訳の表. tank_sim.py が英語の文を引くのに使う (画面は web/dist に入った写しを使う)
 install(DIRECTORY web/public/i18n DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)

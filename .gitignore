@@ -1,4 +1,3 @@
 publish_or_perish/web/public/scenes/*
-!publish_or_perish/web/public/scenes/harurobo2027/
 __pycache__/
 *.vsix

@@ -32,14 +32,11 @@ ROS 2 Jazzy (Ubuntu 24.04) が入っている PC なら、ソースからビル�
 
 4. ブラウザで開く。画面の「ほかのモード」から行き来できる
    - 農場: http://localhost:8765
-   - 大会モード: http://localhost:8765/match.html
    - 戦車ゲーム: http://localhost:8765/tank.html
 
 新しい版に替えるときは、新しい .deb を落として同じように `sudo apt install ./ros-jazzy-publish-or-perish*.deb` をする。
 消すときは `sudo apt remove ros-jazzy-publish-or-perish ros-jazzy-publish-or-perish-answers`。
 進み具合は `~/.publish_or_perish/` にあるので、入れ直しても消えない。
-
-大会モードのシミュレーター (MuJoCo) は .deb の中に入っている (pip で入れなくてよい)。
 
 ## 遊び方 (ソースから)
 
@@ -79,85 +76,9 @@ ln -s ~/src26_ws/src/publish_or_perish/vscode ~/.vscode/extensions/fortefibre.pu
 - **ステータスバー**: 今のステージ、課題、進み具合、配線の警告を出す。カーソルを乗せると課題の説明とヒントが出る
 - **今の課題の説明を開く** (Ctrl+Alt+G、ステータスバーのツールチップ、または畑の「説明を読む」): 課題の説明をエディタの横に Markdown のプレビューで開く
 
-## 大会モード
-
-関西春ロボコン 2027 "SAKURA AVENUE" のフィールドで、大会のタスクができるロボット (赤コート) を動かす (1 チームで遊ぶ。相手はいない)。物理は MuJoCo で計算する。
-
-```bash
-pip install --user --break-system-packages mujoco   # MuJoCo の Python 版 (Ubuntu 24.04 は --break-system-packages が要る)
-cd ~/src26_ws
-colcon build --symlink-install --merge-install --packages-select publish_or_perish
-ros2 launch publish_or_perish match.launch.xml
-```
-
-ブラウザで http://localhost:8765/match.html を開く。農場 (`farm.launch.xml`) と同じポートを使うので、同時には起動できない。
-画面の上の「はじめに」に、フィールド・ロボット・ルールの説明がある。
-
-| モード | 中身 |
-|---|---|
-| 自由走行 | 時間も課題もない。キーで動かす |
-| 練習 | 課題を順に済ませる。手動 (キー) → 半自動 (走るのはキー, 機構は自分のノード) → 自動 (全部自分のノード)。課題ごとに手順の説明 (`web/public/guide/ja/m_*.md` `s_*.md` `a_*.md`) が画面の中で読める。進み具合は `~/.publish_or_perish/match_course.json` |
-| 試合 | Enter でセッティング 60 秒 → 試合 180 秒。得点 A〜F を数える。自己ベストは `~/.publish_or_perish/match_best.json` |
-
-練習の課題:
-
-| 段階 | 課題 |
-|---|---|
-| 手動 | エリア 2 に入る / サイコロを 6 に / 桜ボトルをつかむ / 共通ゾーン 1 に置く / 五分咲き / 満開宣言 |
-| 半自動 | ボタン 1 でリフトを上げる / ボタン 1 でつかむ / ボタン 2 で置く / ボタン 3 でサイコロ / 半自動で満開宣言 |
-| 自動 | エリア 2 に入る / サイコロを 6 に / 共通ゾーン 1 に置く / 3 分以内に満開宣言 |
-
-練習の課題の「試す」で、その課題から始められる (進み具合は保存しない。試しの間は「済みにする」で次へ進める。「記録に戻る」で戻る)。
-「お手本を見る」で解答例を動かせる (半自動の課題は `match_semi`、ほかは `match_auto`。ノード名は `demo_...`)。お手本を動かした回は、R で最初の位置に戻すまで練習の課題にも自己ベストにも数えない。
-
-半自動と自動の課題は、キー・CLI・自分のノードのどれで動かしたかを見る。キーの操作は画面から `/match/ui` で届き、topic と service は ROS のグラフで送り手 (client) を調べる (農場と同じ)。
-
-得点 (ルールブック ver.1.0.1 の 3.6):
-
-| | 内容 | 点 |
-|---|---|---|
-| A | エリア 2 に初めて進入 | 10 |
-| B | サイコロの目を初めて変える | 20 |
-| C | 共通ゾーンに完全に接地した桜ボトル | 1 本 30 |
-| D | 雑草ゾーンに完全に接地していない雑草ボトル | 1 本 -15 |
-| E | 五分咲き (桜ボトルのある共通ゾーンが 5 つ以上) | 90 |
-| F | 満開 (五分咲きのあとで共通ゾーン 12 に置いた) | 180 |
-
-- 桜ボトルは, 置いたときに「下の番号の共通ゾーンが全部埋まっている」「自分の雑草ボトルが全部立っている」「(12 番は) 五分咲き」のときだけ数える。数えないときは画面に理由が出る。あとから条件がそろっても, 置き直すまで数えない
-- 試合中に, ロボットの正射影 (ハンドを含む) が相手のコートに入ると強制リトライ (止まる)。Y (または `/match/retry`) でスタートゾーンに戻り, 持っていたボトルは最初の位置に戻る
-
-ロボット: 450 x 450 mm の全方向に動ける台車, マストを上下するリフト (0〜0.35 m), 前へ伸びるアーム (0〜0.46 m), ボトルの胴を 2 枚の爪で挟むハンド (横 3 x 奥 2 の 6 か所), 台車の上の投げる腕。ボトルとサイコロは MuJoCo の接触で動く (爪で挟んで摩擦で持つ, 爪の先で押して転がす, 腕で振って投げる)。
-関節の端の組み合わせ 16 通りで測ると, 初期 (全部 0) は前後 0.535 x 幅 0.450 x 高さ 0.660 m (初期制限 700 mm 角), 最大で前後 0.995 m (展開制限 1000 mm 角)。重さは 14.58 kg (重量制限 20 kg)。
-
-| 名前 | 型 | 向き | 内容 |
-|---|---|---|---|
-| `/robot/cmd_vel` | `geometry_msgs/msg/Twist` | 送る | 台車の速度 (機体座標, x 前 / y 左)。0.5 秒途切れると止まる。最大 2 m/s, 3 rad/s。回る速さが 0 の間は向きを保つ |
-| `/robot/arm/extend` `/robot/arm/lift` | `std_msgs/msg/Float64` | 送る | アームの伸び (0〜0.46 m)・リフトの高さ (0〜0.35 m) の目標。0.4 m/s・0.3 m/s で動く |
-| `/robot/arm/extend_now` `/robot/arm/lift_now` | `std_msgs/msg/Float64` | 受ける | 今の伸び・高さ [m] |
-| `/robot/hand/grip` | `std_msgs/msg/Float64MultiArray` | 送る | 6 か所の爪の目標 (0 開く〜1 閉じる)。並びは 前の列の 左・中・右, 奥の列の 左・中・右 |
-| `/robot/hand/grip_now` | `std_msgs/msg/Float64MultiArray` | 受ける | 6 か所の爪の今の閉じ具合 (何かを挟むとそこで止まる) |
-| `/robot/hand/holding` | `std_msgs/msg/Int32MultiArray` | 受ける | 6 か所それぞれ, 閉じた爪がボトルを挟んでいれば 1 (床に下ろしていても 1) |
-| `/robot/hand/in_range` | `std_msgs/msg/Int32MultiArray` | 受ける | 6 か所それぞれ, 立っているボトルが挟める位置 (爪の間の真ん中から横 8 mm・前後 10 mm, リフト 0.12 m 以下) にあれば 1 |
-| `/robot/thrower/angle` | `std_msgs/msg/Float64` | 送る | 投げる腕の角度の目標 (0〜1.3 rad)。皿に載せた除草剤ボトルを後ろへ投げる (0.8 rad で約 1.6 m, 1.0 rad で約 2.2 m) |
-| `/robot/thrower/angle_now` | `std_msgs/msg/Float64` | 受ける | 投げる腕の今の角度 [rad] |
-| `/robot/pose` | `geometry_msgs/msg/Pose` | 受ける | 台車の位置 [m] と向き (z 軸まわりのクォータニオン)。原点はフィールドの中心, x は赤コートから青コートへ, y はスタートゾーンから奥へ |
-| `/robot/dice_top` `/robot/carrying` | `std_msgs/msg/Int32` | 受ける | サイコロの上の目 (サイコロゾーンの外なら 0)・持っている本数 (ロボットに触れていて床と木枠に触れていない) |
-| `/operator/button` | `std_msgs/msg/Int32` | 受ける | 画面で押した数字キー (1〜5)。半自動で使う |
-| `/robot/status` | `std_msgs/msg/String` | 受ける | 上のまとめと最後の操作の結果 (JSON。`last_action` は英語の文, `action` はキーと値) |
-| `/robot/signal` | `std_srvs/srv/Trigger` | 呼ぶ | 合図 (満開宣言) の灯りを付ける / 消す |
-| `/match/start` `/match/retry` `/match/reset` | `std_srvs/srv/Trigger` | 呼ぶ | 試合を始める (セッティング中は飛ばす)・リトライ・最初の位置に戻す |
-| `/match/status` | `std_msgs/msg/String` | 受ける | モード・試合の段階・残り時間・得点の内訳・練習の課題 (JSON) |
-
-- 台車は木枠 (高さ 89 mm) を越えられない。スタートゾーンは外周と木枠に囲まれていて, 右 (+x) から出る
-- 持っているボトルの底は, リフトの高さ + 5 mm。運ぶときはリフトを 0.30 m にすると, 木枠と雑草ボトル (0.275 m) の上を通れる
-- ボトルを持ったまま, リフトが 0.15 m より低いのにアームを 0.09 m より縮めると, 奥の列のボトルが投げる腕の皿に当たる (キーではそこで止まる)
-- サイコロは押して転がすと 1 回で 0.15 m 動く。6 は 2 回転がす必要があってサイコロゾーンから出るので, このロボットで出せる目は 5 まで。桜ボトルは 5 本ずつ 3 組に並べてある (並べ方はチームが決めてよい, ルール 3.2)
-- 解答例 (講師用): `ros2 run publish_or_perish_answers match_semi` (半自動。台車はキー, 機構はボタン 1〜5) / `ros2 run publish_or_perish_answers match_auto` (自動。満開宣言まで)
-- フィールドは `tools/harurobo2027_field.py` が `publish_or_perish/models/harurobo2027/harurobo2027.xml` に書き出す。寸法は運営委員会のフィールド CAD から取った (取り方はスクリプトの先頭)。直したら書き出し直し, `python3 tools/mjcf_export.py publish_or_perish/models/harurobo2027/harurobo2027.xml publish_or_perish/web/public/scenes/harurobo2027` で画面用の形も作り直す
-
 ## 戦車ゲーム
 
-上から見た盤の上で戦車を動かし、敵の戦車を全部倒すと次の面に進む。当たり判定は 2D で自前に計算する (MuJoCo は使わない)。
+上から見た盤の上で戦車を動かし、敵の戦車を全部倒すと次の面に進む。当たり判定は 2D で自前に計算する。
 
 モードは 2 つ。画面の上の帯で切り替える。
 
@@ -168,7 +89,7 @@ ros2 launch publish_or_perish match.launch.xml
 ros2 launch publish_or_perish tank.launch.xml
 ```
 
-ブラウザで http://localhost:8765/tank.html を開く。農場・大会モードと同じポートを使うので、同時に起動するときは `web_port:=8775 rosbridge_port:=9095` のように変える。
+ブラウザで http://localhost:8765/tank.html を開く。農場と同じポートを使うので、同時に起動するときは `web_port:=8775 rosbridge_port:=9095` のように変える。
 
 - キー: W S で前後、A D で回る。マウスで砲塔を向け、クリックで撃つ。Space で地雷を置く。R でこの面をやり直す
 - 弾は壁で跳ね返り、跳ね返った自分の弾にも当たる。弾同士は当たると両方消える。地雷は 10 秒たつか相手の戦車が 0.45 m まで近づくと爆発し、半径 0.6 m の戦車・弾・干し草を壊す
@@ -187,7 +108,7 @@ ros2 launch publish_or_perish tank.launch.xml
 | `/tank/status` | `std_msgs/msg/String` | 受ける | モード・課題・面・残機・段階・残りの敵 (JSON) |
 | `/tank/goal` | `geometry_msgs/msg/Point` | 受ける | 旗の位置 (旗のある練習の盤だけ) |
 
-キーの操作は画面から `/tank/ui` で届く。topic と service は ROS のグラフで送り手を調べ、画面の「この面で動かしたもの」にキー・CLI・自分のノードを分けて出す (大会モードと同じ)。練習の課題は、決めた送り手で動かしたときだけ済む。
+キーの操作は画面から `/tank/ui` で届く。topic と service は ROS のグラフで送り手を調べ、画面の「この面で動かしたもの」にキー・CLI・自分のノードを分けて出す。練習の課題は、決めた送り手で動かしたときだけ済む。
 
 ## ステージ
 
@@ -280,10 +201,10 @@ ROS のエラーと同じく英語で読み、画面とガイドが訳を添え�
 
 | 表 | 中身 |
 |---|---|
-| `en.json` | ターミナルに出る文の元 (`srv` `param` `console` `crop` `match`)。C++ はビルドのときにここから `messages_en.hpp` を作り (`cmake/gen_messages.py`)、`match_sim.py` は起動時に読む |
+| `en.json` | ターミナルに出る文の元 (`srv` `param` `console` `crop` `tank`)。C++ はビルドのときにここから `messages_en.hpp` を作り (`cmake/gen_messages.py`)、`tank_sim.py` は起動時に読む |
 | `ja.json` | すべての文の日本語。画面にだけ出る文はここが元 (英語の画面はまだないので、英語の表にない文は日本語で出す) |
 
-- 文を足すときは、C++ では `Msg{"キー", {{"名前", 値}}}`、`match_sim.py` では `msg('キー', 名前=値)` と書き、表に `{{名前}}` を使った文を足す。値には、それ自体を訳す文 (例: 作物の名前 `Msg{"crop.wheat"}`) も渡せる
+- 文を足すときは、C++ では `Msg{"キー", {{"名前", 値}}}`、`tank_sim.py` では `msg('キー', 名前=値)` と書き、表に `{{名前}}` を使った文を足す。値には、それ自体を訳す文 (例: 作物の名前 `Msg{"crop.wheat"}`) も渡せる
 - 表と使う側が合っているかは `pnpm test` (キーがあるか、埋め込みの名前が同じか) と、C++ の `test_messages` (英語の文が作れるか。`colcon test --merge-install --packages-select publish_or_perish`) で確かめる
 - 画面の言語は `?lang=en` で変えられる (試すとき用)。VSCode の中では VSCode の表示言語になる
 - VSCode 拡張そのものの文言は `vscode/package.nls*.json` と `vscode/l10n/` にある
@@ -306,8 +227,8 @@ cd ~/src26_ws && colcon build --symlink-install --merge-install --packages-selec
 ```bash
 cd publish_or_perish/web
 pnpm install
-pnpm dev          # http://localhost:5173 (/rosbridge を 9090 に中継する)。大会モードは /match.html
-pnpm test         # ガイドの描画, 記録した /farm/state がスキーマに合うか, 訳の表と C++ / match_sim.py / 画面が合っているか
+pnpm dev          # http://localhost:5173 (/rosbridge を 9090 に中継する)
+pnpm test         # ガイドの描画, 記録した /farm/state がスキーマに合うか, 訳の表と C++ / tank_sim.py / 画面が合っているか
 pnpm typecheck
 ```
 
@@ -323,7 +244,6 @@ docker run --rm -v "$PWD":/src:ro -v "$PWD/deb":/out -e HOST_UID="$(id -u)" ros:
 ```
 
 - スクリプトがするのは、画面 (`web/dist`) を作ることと、`bloom-generate rosdebian` → `fakeroot debian/rules binary` を呼ぶことだけ
-- MuJoCo (Python の `mujoco` と `glfw`) は、CMake が PyPI の wheel を版と SHA256 を固定して取り、`lib/publish_or_perish/vendor/python` に入れる (`publish_or_perish/cmake/vendor_mujoco.cmake`)。`match_sim.py` は、pip の mujoco が無いときにここを使う。ソースからビルドするときに同梱しないなら `--cmake-args -DPOP_VENDOR_MUJOCO=OFF`
 - リリース: `package.xml` の `<version>` (2 つとも) を上げてから、同じ版のタグ `v<版>` を push する。`.github/workflows/release.yml` が amd64 と arm64 の .deb を作ってリリースに添付する
 
 ## 構成
@@ -333,9 +253,3 @@ docker run --rm -v "$PWD":/src:ro -v "$PWD/deb":/out -e HOST_UID="$(id -u)" ros:
 - `publish_or_perish/src/farm_node.cpp`: ROS の topic / service、グラフの読み取り、保存、画面用の状態 (`/farm/state`)
 - `publish_or_perish/web/`: 画面 (React, three.js, TypeScript)。画面を配るサーバー (`scripts/web_server.py`) の `/rosbridge` を通して rosbridge (9090) につなぎ、`/farm/state` を読み、`/farm/ui` にお店と早送りの操作を送る。作り方は「画面を作る」、設計は `docs/design/web-architecture.md`
 - `vscode/`: VSCode 拡張 (畑を小窓で開く、ステータスバーに課題を出す)。colcon は読まない (`COLCON_IGNORE`)
-- `publish_or_perish/web/match.html`: 大会モードの見た目の試作 (動きはまだない)
-- `tools/mjcf_export.py`: MuJoCo のモデル (MJCF) から大会モードの画面用の形を書き出す。出力先 `web/public/scenes/` は git に入れない (春ロボ 2027 のフィールドだけは入れる)
-
-```bash
-python3 tools/mjcf_export.py ~/src26_ws/src/src_ros2/src_ros2_simulation/models/src.xml publish_or_perish/web/public/scenes/src2026
-```

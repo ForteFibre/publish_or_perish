@@ -10,7 +10,6 @@
 #
 # 手順: ソースを写す → 画面 (web/dist) を作る → rosdep で依存を入れる → bloom-generate rosdebian → fakeroot debian/rules binary
 # このスクリプトがするのは, 画面を作ることと bloom を呼ぶことだけ. あとは普通の bloom の .deb と同じ.
-# mujoco の同梱は CMake の中 (publish_or_perish/cmake/vendor_mujoco.cmake) で PyPI から取る (ネットワークが要る).
 # リポジトリの中には何も書かない (作業用の場所は終わったら消す).
 #
 # 環境変数:
